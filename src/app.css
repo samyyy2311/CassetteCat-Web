@@ -1,0 +1,61 @@
+:root {
+  --surface-base: #0e0d0c;
+  --surface-dock: #151412;
+  --surface-card: #181715;
+  --surface-input: #1a1917;
+  --surface-card-hover: #22201d;
+  --text-primary: #f5f0ec;
+  --text-secondary: #a8a49e;
+  --silver-dim: #918e88;
+  --accent: #c23b30;
+  --accent-hover: #d64337;
+  --accent-text: #d06d64;
+  --danger: #ff6b6b;
+  --display-font: 'Space Grotesk', sans-serif;
+  --body-font: 'IBM Plex Sans', sans-serif;
+  --mono-font: 'IBM Plex Mono', monospace;
+
+  color-scheme: dark;
+  background: var(--surface-base);
+  color: var(--text-primary);
+  font: 14px/1.4 var(--body-font);
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--display-font);
+  font-weight: 600;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.status {
+  padding: 48px 24px;
+  color: var(--text-secondary);
+  text-align: center;
+}

@@ -1,0 +1,142 @@
+<script lang="ts">
+  import { signIn, type Session } from './lib/server'
+
+  let { onsignin }: { onsignin: (session: Session) => void } = $props()
+
+  let kind = $state<Session['kind']>('subsonic')
+  let address = $state('')
+  let user = $state('')
+  let password = $state('')
+  let busy = $state(false)
+  let error = $state('')
+
+  async function submit(event: SubmitEvent) {
+    event.preventDefault()
+    busy = true
+    error = ''
+    try {
+      onsignin(await signIn(kind, address, user, password))
+    } catch (failure) {
+      error = (failure as Error).message
+    } finally {
+      busy = false
+    }
+  }
+</script>
+
+<form onsubmit={submit}>
+  <h1>CassetteCat</h1>
+  <p class="intro">Play the music on your own server.</p>
+
+  <fieldset>
+    <legend>Server</legend>
+    <label class:selected={kind === 'subsonic'}><input type="radio" bind:group={kind} value="subsonic" />Subsonic</label>
+    <label class:selected={kind === 'jellyfin'}><input type="radio" bind:group={kind} value="jellyfin" />Jellyfin</label>
+  </fieldset>
+
+  <label>Address <input bind:value={address} inputmode="url" autocomplete="url" placeholder="https://music.example.com" required /></label>
+  <label>Username <input bind:value={user} autocomplete="username" required /></label>
+  <label>Password <input type="password" bind:value={password} autocomplete="current-password" /></label>
+
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+  <button class="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign In'}</button>
+  <p class="note">Your server address and sign-in stay in this browser.</p>
+</form>
+
+<style>
+  form {
+    display: grid;
+    gap: 16px;
+    width: min(360px, 100% - 48px);
+    margin: 12vh auto;
+  }
+
+  h1 {
+    font-size: 28px;
+  }
+
+  .intro,
+  .note {
+    margin: 0;
+    color: var(--text-secondary);
+  }
+
+  .note {
+    font-size: 12px;
+  }
+
+  fieldset {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    margin-bottom: 6px;
+    padding: 0;
+  }
+
+  fieldset label {
+    padding: 10px;
+    border: 1px solid var(--surface-card-hover);
+    border-radius: 8px;
+    background: var(--surface-card);
+    text-align: center;
+    cursor: pointer;
+  }
+
+  fieldset label.selected {
+    border-color: var(--accent);
+  }
+
+  fieldset label:has(:focus-visible) {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+
+  fieldset input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  label {
+    display: grid;
+    gap: 6px;
+  }
+
+  input {
+    padding: 10px 12px;
+    border: 1px solid var(--surface-card-hover);
+    border-radius: 8px;
+    background: var(--surface-input);
+  }
+
+  input::placeholder {
+    color: var(--silver-dim);
+  }
+
+  .error {
+    margin: 0;
+    color: var(--danger);
+  }
+
+  .submit {
+    padding: 11px;
+    border-radius: 8px;
+    background: var(--accent);
+    font-weight: 600;
+  }
+
+  .submit:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .submit:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+</style>
