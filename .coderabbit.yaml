@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: en-GB
+tone_instructions: Be brief and specific. Point out real bugs, regressions and simpler ways to do the same thing. Skip praise, style opinions and anything already covered by svelte-check.
+knowledge_base:
+  code_guidelines:
+    filePatterns: ["AGENTS.md"]
+reviews:
+  profile: chill
+  # Pull request descriptions are written by hand, so the summary stays in CodeRabbit's own comment.
+  high_level_summary_in_walkthrough: true
+  estimate_code_review_effort: false
+  in_progress_fortune: false
+  suggested_reviewers: false
+  pre_merge_checks:
+    # Comments are only written where the reason isn't obvious, so docstring coverage isn't a goal.
+    docstrings:
+      mode: "off"
+    description:
+      mode: "off"
+  finishing_touches:
+    docstrings:
+      enabled: false
+    unit_tests:
+      enabled: false
+  path_instructions:
+    - path: "**/*"
+      instructions: >-
+        Review against AGENTS.md. The smallest correct change wins: flag duplicated logic, unused code, new
+        abstractions with one use, new dependencies and speculative fallbacks. Don't ask for comments or
+        docstrings that restate the code; a comment should explain a reason that isn't obvious. Flag comments
+        that narrate the code or mention AI tools.
+    - path: "src/**"
+      instructions: >-
+        Svelte 5 with runes and TypeScript, built as a static site with no backend. Prefer the platform and the
+        standard library over new code or dependencies. Server passwords and tokens stay in the browser and must
+        never be logged or put in a URL the app shows. No glows, gradients or tinted fills for emphasis; selection
+        uses a border highlight. Interactive items need keyboard focus and an accessible name.
+    - path: ".github/workflows/**"
+      instructions: >-
+        Actions are pinned to a full commit SHA with the version in a comment. Keep permissions to the least each
+        job needs, set persist-credentials: false on checkout, and pass untrusted values through env rather than
+        inline ${{ }} in run steps.
+    - path: "**/*.md"
+      instructions: >-
+        Plain, direct language for people using or contributing to the app. No marketing tone or emoji headings.
