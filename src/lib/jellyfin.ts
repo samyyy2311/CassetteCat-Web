@@ -80,6 +80,7 @@ export function jellyfin(session: JellyfinSession): Server {
       api_key: session.token,
     })}`,
   })
+  const artist = (item: JellyfinItem): Artist => ({ id: item.Id, name: item.Name, cover: cover(item) })
   const items = `/Users/${session.userId}/Items`
   const albumsOf = (params: Record<string, string>) =>
     get(items, { IncludeItemTypes: 'MusicAlbum', Recursive: 'true', Fields: 'ProductionYear', ...params }).then((result) => result.Items.map(album))
@@ -97,11 +98,11 @@ export function jellyfin(session: JellyfinSession): Server {
     },
     async artists() {
       const result = await get('/Artists/AlbumArtists', { userId: session.userId, SortBy: 'SortName' })
-      return result.Items.map((item: JellyfinItem): Artist => ({ id: item.Id, name: item.Name, cover: cover(item) }))
+      return result.Items.map(artist)
     },
     async artist(id) {
       const [item, albums] = await Promise.all([get(`${items}/${id}`), albumsOf({ AlbumArtistIds: id, SortBy: 'ProductionYear,SortName' })])
-      return { artist: { id: item.Id, name: item.Name, cover: cover(item) }, albums }
+      return { artist: artist(item), albums }
     },
     async playlists() {
       const result = await get(items, { IncludeItemTypes: 'Playlist', MediaTypes: 'Audio', Recursive: 'true', SortBy: 'SortName', Fields: 'ChildCount' })
@@ -111,6 +112,14 @@ export function jellyfin(session: JellyfinSession): Server {
       const [item, songs] = await Promise.all([get(`${items}/${id}`), get(`/Playlists/${id}/Items`, { userId: session.userId })])
       const tracks = unique(songs.Items.map(track))
       return { playlist: { id: item.Id, name: item.Name, songCount: tracks.length, cover: cover(item) }, tracks }
+    },
+    async search(query) {
+      const [artists, albums, songs] = await Promise.all([
+        get('/Artists/AlbumArtists', { userId: session.userId, searchTerm: query, Limit: '12' }),
+        albumsOf({ searchTerm: query, Limit: '24' }),
+        get(items, { searchTerm: query, IncludeItemTypes: 'Audio', Recursive: 'true', Limit: '50' }),
+      ])
+      return { artists: artists.Items.map(artist), albums, tracks: songs.Items.map(track) }
     },
     async signOut() {
       await fetch(`${session.url}/Sessions/Logout`, { method: 'POST', headers: { Authorization: authorization(session.deviceId, session.token) } })

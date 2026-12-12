@@ -80,6 +80,10 @@ export function subsonic(session: SubsonicSession): Server {
       const item = (await call(session, 'getPlaylist', { id })).playlist
       return { playlist: playlist(item), tracks: unique((item.entry ?? []).map(track)) }
     },
+    async search(query) {
+      const result = (await call(session, 'search3', { query, artistCount: '12', albumCount: '24', songCount: '50' })).searchResult3
+      return { artists: (result.artist ?? []).map(artist), albums: (result.album ?? []).map(album), tracks: (result.song ?? []).map(track) }
+    },
     async signOut() {},
   }
 }

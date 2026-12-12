@@ -1,5 +1,5 @@
 <script lang="ts">
-  import CardGrid from './CardGrid.svelte'
+  import CardGrid, { albumCard } from './CardGrid.svelte'
   import Cover from './Cover.svelte'
   import type { Server } from './lib/server'
 
@@ -16,9 +16,7 @@
       <p>{albums.length} {albums.length === 1 ? 'album' : 'albums'}</p>
     </div>
   </header>
-  <CardGrid
-    cards={albums.map((album) => ({ ...album, href: `#/album/${encodeURIComponent(album.id)}`, detail: album.year ? String(album.year) : '' }))}
-  />
+  <CardGrid cards={albums.map((album) => albumCard(album, album.year ? String(album.year) : ''))} />
 {:catch error}
   <p class="status">{error.message}</p>
 {/await}
