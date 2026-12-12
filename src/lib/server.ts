@@ -6,6 +6,8 @@ export type Playlist = { id: string; name: string; songCount: number; cover?: st
 
 export type Track = { id: string; title: string; artist: string; album: string; duration: number; cover?: string; src: string }
 
+export type Lyrics = { synced: boolean; lines: { time: number; text: string }[] }
+
 export type Server = {
   albums(): Promise<Album[]>
   album(id: string): Promise<{ album: Album; tracks: Track[] }>
@@ -13,6 +15,7 @@ export type Server = {
   artist(id: string): Promise<{ artist: Artist; albums: Album[] }>
   playlists(): Promise<Playlist[]>
   playlist(id: string): Promise<{ playlist: Playlist; tracks: Track[] }>
+  lyrics(track: Track): Promise<Lyrics | undefined>
   search(query: string): Promise<{ artists: Artist[]; albums: Album[]; tracks: Track[] }>
   signOut(): Promise<void>
 }

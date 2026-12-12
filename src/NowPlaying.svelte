@@ -1,11 +1,30 @@
 <script lang="ts">
   import { ChevronDown } from '@lucide/svelte'
   import Cover from './Cover.svelte'
-  import { player } from './lib/player.svelte'
+  import { lyricsFor } from './lib/lyrics'
+  import { player, seek } from './lib/player.svelte'
+  import type { Server } from './lib/server'
 
-  let { onclose }: { onclose: () => void } = $props()
+  let { server, onclose }: { server: Server; onclose: () => void } = $props()
 
   const track = $derived(player.queue[player.index])
+  const lyrics = $derived(track && lyricsFor(server, track))
+  let lines = $state<HTMLOListElement>()
+
+  function current(times: { time: number }[]) {
+    return times.findLastIndex((line) => line.time <= player.time)
+  }
+
+  let shown = -1
+
+  // Scrolls only when the sung line changes, so reading ahead isn't pulled back on every tick.
+  $effect(() => {
+    void player.time
+    const index = Number(lines?.dataset.current ?? -1)
+    if (index === shown) return
+    shown = index
+    if (index >= 0) lines?.children[index]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  })
 </script>
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && onclose()} />
@@ -13,10 +32,36 @@
 <section class="now-playing" aria-label="Now Playing">
   <button class="close" aria-label="Close Now Playing" title="Close" onclick={onclose}><ChevronDown size={24} /></button>
   {#if track}
-    <div class="art"><Cover src={track.cover} /></div>
-    <h1>{track.title}</h1>
-    <p>{track.artist}</p>
-    <p class="album">{track.album}</p>
+    <div class="song">
+      <div class="art"><Cover src={track.cover} /></div>
+      <h1>{track.title}</h1>
+      <p>{track.artist}</p>
+      <p class="album">{track.album}</p>
+    </div>
+    <div class="lyrics">
+      {#await lyrics}
+        <p class="status">Looking for lyrics…</p>
+      {:then found}
+        {#if !found}
+          <p class="status">No lyrics found for this song.</p>
+        {:else if !found.lines.length}
+          <p class="status">This song is instrumental.</p>
+        {:else if found.synced}
+          {@const at = current(found.lines)}
+          <ol bind:this={lines} data-current={at}>
+            {#each found.lines as line, index (index)}
+              <li>
+                <button class:now={index === at} onclick={() => seek(line.time)}>{line.text || '♪'}</button>
+              </li>
+            {/each}
+          </ol>
+        {:else}
+          <div class="plain">{found.lines.map((line) => line.text).join('\n')}</div>
+        {/if}
+      {:catch error}
+        <p class="status">{error.message}</p>
+      {/await}
+    </div>
   {/if}
 </section>
 
@@ -24,19 +69,16 @@
   .now-playing {
     /* Shares the page's grid cell, and without its own layer the page's text would paint over it. */
     position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px 48px;
     padding: 24px;
-    overflow-y: auto;
+    overflow: hidden;
     background: #0b0a09;
-    text-align: center;
   }
 
   .close {
-    align-self: start;
+    grid-column: 1 / -1;
     display: grid;
     place-items: center;
     width: 40px;
@@ -49,9 +91,19 @@
     color: var(--text-primary);
   }
 
+  .song {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-height: 0;
+    text-align: center;
+  }
+
   .art {
     width: min(420px, 100%, 50vh);
-    margin: 8px 0 20px;
+    margin-bottom: 20px;
   }
 
   h1 {
@@ -67,5 +119,58 @@
   .album {
     color: var(--silver-dim);
     font-size: 14px;
+  }
+
+  .lyrics {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .lyrics .status {
+    padding: 0;
+  }
+
+  ol {
+    margin: 0;
+    padding: 30vh 0;
+    list-style: none;
+  }
+
+  ol button {
+    width: auto;
+    height: auto;
+    padding: 6px 0;
+    color: var(--silver-dim);
+    font: 600 22px/1.3 var(--display-font);
+    text-align: left;
+  }
+
+  ol button:hover,
+  ol button.now {
+    color: var(--text-primary);
+  }
+
+  .plain {
+    color: var(--text-secondary);
+    font-size: 16px;
+    line-height: 1.7;
+    white-space: pre-line;
+  }
+
+  @media (max-width: 720px) {
+    .now-playing {
+      grid-template: auto auto auto / minmax(0, 1fr);
+      overflow-y: auto;
+    }
+
+    .song,
+    .lyrics {
+      min-height: auto;
+      overflow: visible;
+    }
+
+    ol {
+      padding: 0;
+    }
   }
 </style>
