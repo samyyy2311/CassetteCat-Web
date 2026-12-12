@@ -4,6 +4,7 @@
   import { lyricsFor } from './lib/lyrics'
   import { player, seek } from './lib/player.svelte'
   import type { Server } from './lib/server'
+  import MixButton from './MixButton.svelte'
 
   let { server, onclose }: { server: Server; onclose: () => void } = $props()
 
@@ -37,6 +38,7 @@
       <h1>{track.title}</h1>
       <p>{track.artist}</p>
       <p class="album">{track.album}</p>
+      <div class="actions"><MixButton {server} id={track.id} seed={track} /></div>
     </div>
     <div class="lyrics">
       {#await lyrics}
@@ -119,6 +121,10 @@
   .album {
     color: var(--silver-dim);
     font-size: 14px;
+  }
+
+  .actions {
+    margin-top: 16px;
   }
 
   .lyrics {

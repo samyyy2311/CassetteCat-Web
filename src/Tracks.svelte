@@ -3,6 +3,7 @@
   import Cover from './Cover.svelte'
   import { play } from './lib/player.svelte'
   import type { Server } from './lib/server'
+  import MixButton from './MixButton.svelte'
   import TrackList from './TrackList.svelte'
 
   let { server, kind, id }: { server: Server; kind: 'album' | 'playlist'; id: string } = $props()
@@ -33,7 +34,10 @@
       {/if}
       <p class="meta">{page.details}</p>
       {#if page.tracks.length}
-        <button class="play" onclick={() => play(page.tracks, 0)}><Play size={16} fill="currentColor" />Play</button>
+        <div class="actions">
+          <button class="play" onclick={() => play(page.tracks, 0)}><Play size={16} fill="currentColor" />Play</button>
+          {#if kind === 'album'}<MixButton {server} {id} />{/if}
+        </div>
       {/if}
     </div>
   </header>
@@ -70,11 +74,18 @@
     text-decoration: underline;
   }
 
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 16px;
+  }
+
   .play {
     display: inline-flex;
     gap: 8px;
     align-items: center;
-    margin-top: 16px;
     padding: 9px 18px;
     border-radius: 8px;
     background: var(--accent);

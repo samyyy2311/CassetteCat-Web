@@ -2,6 +2,7 @@
   import CardGrid, { albumCard } from './CardGrid.svelte'
   import Cover from './Cover.svelte'
   import type { Server } from './lib/server'
+  import MixButton from './MixButton.svelte'
 
   let { server, id }: { server: Server; id: string } = $props()
 </script>
@@ -14,6 +15,7 @@
     <div>
       <h1>{artist.name}</h1>
       <p>{albums.length} {albums.length === 1 ? 'album' : 'albums'}</p>
+      <div class="actions"><MixButton {server} {id} /></div>
     </div>
   </header>
   <CardGrid cards={albums.map((album) => albumCard(album, album.year ? String(album.year) : ''))} />
@@ -36,6 +38,10 @@
 
   h1 {
     font-size: 28px;
+  }
+
+  .actions {
+    margin-top: 16px;
   }
 
   p {

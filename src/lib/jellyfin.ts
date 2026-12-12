@@ -133,6 +133,9 @@ export function jellyfin(session: JellyfinSession): Server {
       const tracks = unique(songs.Items.map(track))
       return { playlist: { id: item.Id, name: item.Name, songCount: tracks.length, cover: cover(item) }, tracks }
     },
+    async mix(id) {
+      return (await get(`/Items/${id}/InstantMix`, { userId: session.userId, Limit: '50' })).Items.map(track)
+    },
     // A song without lyrics answers 404.
     async lyrics(song) {
       const result: { Lyrics?: { Text: string; Start?: number }[] } | undefined = await get(`/Audio/${song.id}/Lyrics`).catch(() => undefined)
