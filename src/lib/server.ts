@@ -5,7 +5,7 @@ export type Session = SubsonicSession | JellyfinSession
 
 export type Album = { id: string; name: string; artist: string; year?: number; cover?: string }
 
-export type Track = { id: string; title: string; artist: string; duration: number; cover?: string; src: string }
+export type Track = { id: string; title: string; artist: string; album: string; duration: number; cover?: string; src: string }
 
 export type Server = {
   albums(): Promise<Album[]>

@@ -71,6 +71,7 @@ export function jellyfin(session: JellyfinSession): Server {
           id: song.Id,
           title: song.Name,
           artist: song.Artists?.join(', ') || song.AlbumArtist || '',
+          album: shown.name,
           duration: (song.RunTimeTicks ?? 0) / 1e7,
           cover: shown.cover,
           // The server sends a song as it is when the browser plays its format, and converts it to MP3 when not.

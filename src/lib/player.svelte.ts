@@ -1,3 +1,4 @@
+import { untrack } from 'svelte'
 import type { Track } from './server'
 
 const audio = new Audio()
@@ -17,9 +18,38 @@ export const player = $state({
 // The order before shuffling, which the songs still to come return to when shuffle is turned off.
 let original: Track[] = []
 
+// Where you left off: the queue and position come back on the next visit, paused.
+const saved = JSON.parse(localStorage.getItem('place') ?? 'null')
+if (saved?.queue.length) {
+  Object.assign(player, { queue: saved.queue, index: saved.index, time: saved.time, shuffle: saved.shuffle, repeat: saved.repeat })
+  original = saved.original
+  audio.src = player.queue[player.index].src
+  audio.addEventListener('loadedmetadata', () => (audio.currentTime = saved.time), { once: true })
+}
+
+function save() {
+  if (!player.queue.length) return
+  const { queue, index, shuffle, repeat } = player
+  const time = untrack(() => player.time)
+  localStorage.setItem('place', JSON.stringify({ queue, index, time, shuffle, repeat, original }))
+}
+
+$effect.root(() => {
+  $effect(save)
+})
+// The position changes too often to save on every tick, so it's saved when playback pauses or the page is hidden.
+document.addEventListener('visibilitychange', () => document.hidden && save())
+
 audio.volume = player.volume
-audio.onplay = audio.onpause = () => (player.paused = audio.paused)
-audio.ontimeupdate = () => (player.time = audio.currentTime)
+audio.onplay = () => (player.paused = false)
+audio.onpause = () => {
+  player.paused = true
+  save()
+}
+audio.ontimeupdate = () => {
+  player.time = audio.currentTime
+  if (audio.duration) navigator.mediaSession?.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration) })
+}
 audio.ondurationchange = () => (player.duration = audio.duration || 0)
 audio.onended = () => (player.repeat === 'one' ? load(player.index) : next())
 audio.onerror = () => (player.error = "This song couldn't be played.")
@@ -51,6 +81,24 @@ function setQueue(queue: Track[]) {
   const id = player.queue[player.index]?.id
   player.queue = queue
   player.index = queue.findIndex((track) => track.id === id)
+}
+
+// The lock screen, media keys and connected headphones control playback through the Media Session.
+$effect.root(() => {
+  $effect(() => {
+    const track = player.queue[player.index]
+    if (!navigator.mediaSession) return
+    navigator.mediaSession.metadata = track
+      ? new MediaMetadata({ title: track.title, artist: track.artist, album: track.album, artwork: track.cover ? [{ src: track.cover, sizes: '500x500' }] : [] })
+      : null
+  })
+})
+if (navigator.mediaSession) {
+  navigator.mediaSession.setActionHandler('play', () => audio.play())
+  navigator.mediaSession.setActionHandler('pause', () => audio.pause())
+  navigator.mediaSession.setActionHandler('previoustrack', previous)
+  navigator.mediaSession.setActionHandler('nexttrack', next)
+  navigator.mediaSession.setActionHandler('seekto', (details) => seek(details.seekTime ?? 0))
 }
 
 export function play(queue: Track[], index: number) {
@@ -148,6 +196,7 @@ export function stop() {
   audio.removeAttribute('src')
   audio.load()
   original = []
+  localStorage.removeItem('place')
   Object.assign(player, { queue: [], index: -1, time: 0, duration: 0, error: '' })
 }
 
