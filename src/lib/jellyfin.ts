@@ -46,6 +46,26 @@ export async function jellyfinSignIn(url: string, user: string, password: string
   return { kind: 'jellyfin', url, userId: result.User.Id, token: result.AccessToken, deviceId }
 }
 
+export async function jellyfinQuickConnect(url: string, onCode: (code: string) => void, signal: AbortSignal): Promise<JellyfinSession> {
+  if (!(await getJson(`${url}/QuickConnect/Enabled`, { signal }))) throw new Error('Quick Connect is turned off on this server.')
+  const deviceId = crypto.randomUUID()
+  const headers = { Authorization: authorization(deviceId), 'Content-Type': 'application/json' }
+  const { Code, Secret } = await getJson(`${url}/QuickConnect/Initiate`, { method: 'POST', headers, signal })
+  onCode(Code)
+  // Asks every two seconds, for up to four minutes, whether the code was approved in another Jellyfin app.
+  for (let attempt = 0; attempt < 120; attempt++) {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(resolve, 2000)
+      signal.addEventListener('abort', () => (clearTimeout(timer), reject(signal.reason)), { once: true })
+    })
+    const status = await getJson(`${url}/QuickConnect/Connect?${new URLSearchParams({ Secret })}`, { signal })
+    if (!status.Authenticated) continue
+    const result = await getJson(`${url}/Users/AuthenticateWithQuickConnect`, { method: 'POST', headers, body: JSON.stringify({ Secret }), signal })
+    return { kind: 'jellyfin', url, userId: result.User.Id, token: result.AccessToken, deviceId }
+  }
+  throw new Error('The code expired. Start Quick Connect again for a new one.')
+}
+
 export function jellyfin(session: JellyfinSession): Server {
   const get = (path: string, params: Record<string, string> = {}) =>
     getJson(`${session.url}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: authorization(session.deviceId, session.token) } })

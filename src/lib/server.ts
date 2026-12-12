@@ -21,7 +21,8 @@ export async function getJson(url: string, init?: RequestInit) {
   let response: Response
   try {
     response = await fetch(url, init)
-  } catch {
+  } catch (error) {
+    if (init?.signal?.aborted) throw error
     throw new Error("Couldn't reach the server. Check the address and that the server is running.")
   }
   if (response.status === 401) throw new Error('Wrong username or password.')

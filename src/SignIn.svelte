@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { signIn, type Session } from './lib/session'
+  import { quickConnect, signIn, type Session } from './lib/session'
 
   let { onsignin }: { onsignin: (session: Session) => void } = $props()
 
@@ -9,6 +9,8 @@
   let password = $state('')
   let busy = $state(false)
   let error = $state('')
+  let code = $state('')
+  let cancelQuickConnect: AbortController | undefined
 
   async function submit(event: SubmitEvent) {
     event.preventDefault()
@@ -22,6 +24,26 @@
       busy = false
     }
   }
+
+  async function startQuickConnect() {
+    error = ''
+    if (!address.trim()) {
+      error = 'Enter the server address first.'
+      return
+    }
+    cancelQuickConnect = new AbortController()
+    busy = true
+    try {
+      onsignin(await quickConnect(address, (shown) => (code = shown), cancelQuickConnect.signal))
+    } catch (failure) {
+      if (!cancelQuickConnect.signal.aborted) error = (failure as Error).message
+    } finally {
+      busy = false
+      code = ''
+    }
+  }
+
+  $effect(() => () => cancelQuickConnect?.abort())
 </script>
 
 <form onsubmit={submit}>
@@ -40,7 +62,18 @@
 
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  <button class="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign In'}</button>
+  {#if code}
+    <div class="code" role="status">
+      <span>{code}</span>
+      <p>In another Jellyfin app signed in to your account, open Quick Connect and enter this code.</p>
+      <button type="button" class="secondary" onclick={() => cancelQuickConnect?.abort()}>Cancel</button>
+    </div>
+  {:else}
+    <button class="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign In'}</button>
+    {#if kind === 'jellyfin'}
+      <button type="button" class="secondary" disabled={busy} onclick={startQuickConnect}>Use Quick Connect</button>
+    {/if}
+  {/if}
   <p class="note">Your server address and sign-in stay in this browser.</p>
 </form>
 
@@ -135,8 +168,39 @@
     background: var(--accent-hover);
   }
 
-  .submit:disabled {
+  .submit:disabled,
+  .secondary:disabled {
     cursor: default;
     opacity: 0.6;
+  }
+
+  .secondary {
+    padding: 10px;
+    border: 1px solid var(--surface-card-hover);
+    border-radius: 8px;
+  }
+
+  .secondary:hover:not(:disabled) {
+    border-color: var(--text-secondary);
+  }
+
+  .code {
+    display: grid;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .code span {
+    font-family: var(--mono-font);
+    font-size: 32px;
+    letter-spacing: 0.15em;
+  }
+
+  .code p {
+    margin: 0;
+    color: var(--text-secondary);
   }
 </style>
