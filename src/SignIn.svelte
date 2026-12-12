@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { signIn, type Session } from './lib/server'
+  import { signIn, type Session } from './lib/session'
 
   let { onsignin }: { onsignin: (session: Session) => void } = $props()
 

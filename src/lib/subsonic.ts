@@ -1,10 +1,12 @@
 import { md5 } from 'js-md5'
-import { getJson, type Album, type Server, type Track } from './server'
+import { getJson, unique, type Album, type Artist, type Playlist, type Server, type Track } from './server'
 
 export type SubsonicSession = { kind: 'subsonic'; url: string; user: string; salt: string; token: string }
 
-type SubsonicAlbum = { id: string; name: string; artist?: string; year?: number; coverArt?: string }
-type SubsonicSong = { id: string; title: string; artist?: string; duration?: number; coverArt?: string }
+type SubsonicAlbum = { id: string; name: string; artist?: string; artistId?: string; year?: number; coverArt?: string }
+type SubsonicSong = { id: string; title: string; artist?: string; album?: string; duration?: number; coverArt?: string }
+type SubsonicArtist = { id: string; name: string; coverArt?: string }
+type SubsonicPlaylist = { id: string; name: string; songCount?: number; coverArt?: string }
 
 const pageSize = 500
 
@@ -29,7 +31,25 @@ export async function subsonicSignIn(url: string, user: string, password: string
 
 export function subsonic(session: SubsonicSession): Server {
   const cover = (id?: string) => (id ? endpoint(session, 'getCoverArt', { id, size: '500' }) : undefined)
-  const album = (item: SubsonicAlbum): Album => ({ id: item.id, name: item.name, artist: item.artist ?? '', year: item.year, cover: cover(item.coverArt) })
+  const album = (item: SubsonicAlbum): Album => ({
+    id: item.id,
+    name: item.name,
+    artist: item.artist ?? '',
+    artistId: item.artistId,
+    year: item.year,
+    cover: cover(item.coverArt),
+  })
+  const track = (song: SubsonicSong): Track => ({
+    id: song.id,
+    title: song.title,
+    artist: song.artist ?? '',
+    album: song.album ?? '',
+    duration: song.duration ?? 0,
+    cover: cover(song.coverArt),
+    src: endpoint(session, 'stream', { id: song.id }),
+  })
+  const artist = (item: SubsonicArtist): Artist => ({ id: item.id, name: item.name, cover: cover(item.coverArt) })
+  const playlist = (item: SubsonicPlaylist): Playlist => ({ id: item.id, name: item.name, songCount: item.songCount ?? 0, cover: cover(item.coverArt) })
 
   return {
     async albums() {
@@ -43,18 +63,22 @@ export function subsonic(session: SubsonicSession): Server {
     },
     async album(id) {
       const item = (await call(session, 'getAlbum', { id })).album
-      const tracks = (item.song ?? []).map(
-        (song: SubsonicSong): Track => ({
-          id: song.id,
-          title: song.title,
-          artist: song.artist ?? '',
-          album: item.name,
-          duration: song.duration ?? 0,
-          cover: cover(song.coverArt ?? item.coverArt),
-          src: endpoint(session, 'stream', { id: song.id }),
-        }),
-      )
-      return { album: album(item), tracks }
+      return { album: album(item), tracks: (item.song ?? []).map(track) }
+    },
+    async artists() {
+      const indexes: { artist?: SubsonicArtist[] }[] = (await call(session, 'getArtists')).artists.index ?? []
+      return indexes.flatMap((index) => (index.artist ?? []).map(artist))
+    },
+    async artist(id) {
+      const item = (await call(session, 'getArtist', { id })).artist
+      return { artist: artist(item), albums: (item.album ?? []).map(album) }
+    },
+    async playlists() {
+      return ((await call(session, 'getPlaylists')).playlists.playlist ?? []).map(playlist)
+    },
+    async playlist(id) {
+      const item = (await call(session, 'getPlaylist', { id })).playlist
+      return { playlist: playlist(item), tracks: unique((item.entry ?? []).map(track)) }
     },
     async signOut() {},
   }
