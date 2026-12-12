@@ -5,10 +5,12 @@
   import { connect, type Session } from './lib/server'
   import { stop } from './lib/player.svelte'
   import Player from './Player.svelte'
+  import Queue from './Queue.svelte'
   import SignIn from './SignIn.svelte'
 
   let session = $state<Session | null>(JSON.parse(localStorage.getItem('session') ?? 'null'))
   let hash = $state(location.hash)
+  let queueOpen = $state(false)
 
   const server = $derived(session && connect(session))
   const albumId = $derived(hash.match(/^#\/album\/(.+)$/)?.[1])
@@ -22,6 +24,7 @@
     // Signing out here stands even when the server can't be told.
     server?.signOut().catch(() => {})
     stop()
+    queueOpen = false
     localStorage.removeItem('session')
     session = null
     history.replaceState(null, '', location.pathname)
@@ -32,7 +35,7 @@
 <svelte:window onhashchange={() => (hash = location.hash)} />
 
 {#if server}
-  <div class="app">
+  <div class="app" class:queue-open={queueOpen}>
     <nav>
       <a class="brand" href="#/">CassetteCat</a>
       <button onclick={signOut}><LogOut size={16} />Sign Out</button>
@@ -44,7 +47,8 @@
         <Albums {server} />
       {/if}
     </main>
-    <Player />
+    {#if queueOpen}<Queue />{/if}
+    <Player bind:queueOpen />
   </div>
 {:else}
   <SignIn onsignin={signIn} />
@@ -53,8 +57,29 @@
 <style>
   .app {
     display: grid;
-    grid-template-rows: auto 1fr auto;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
     height: 100dvh;
+  }
+
+  nav,
+  .app > :global(footer) {
+    grid-column: 1 / -1;
+  }
+
+  .app > :global(aside) {
+    width: 340px;
+  }
+
+  @media (max-width: 800px) {
+    .queue-open main {
+      display: none;
+    }
+
+    .app > :global(aside) {
+      grid-column: 1 / -1;
+      width: auto;
+      border-left: 0;
+    }
   }
 
   nav {
