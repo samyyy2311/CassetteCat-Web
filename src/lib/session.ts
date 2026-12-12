@@ -1,4 +1,4 @@
-import { jellyfin, jellyfinSignIn, type JellyfinSession } from './jellyfin'
+import { jellyfin, jellyfinQuickConnect, jellyfinSignIn, type JellyfinSession } from './jellyfin'
 import type { Server } from './server'
 import { subsonic, subsonicSignIn, type SubsonicSession } from './subsonic'
 
@@ -11,7 +11,7 @@ export function connect(session: Session): Server {
   return session.kind === 'subsonic' ? subsonic(session) : jellyfin(session)
 }
 
-export async function signIn(kind: Session['kind'], address: string, user: string, password: string): Promise<Session> {
+function serverUrl(address: string) {
   const input = address.trim()
   let url: URL
   try {
@@ -21,6 +21,14 @@ export async function signIn(kind: Session['kind'], address: string, user: strin
   }
   if (location.protocol === 'https:' && url.protocol === 'http:')
     throw new Error("This page uses https, so your browser won't connect to an http server. Use your server's https address.")
-  const base = url.href.replace(/\/+$/, '')
-  return kind === 'subsonic' ? subsonicSignIn(base, user, password) : jellyfinSignIn(base, user, password)
+  return url.href.replace(/\/+$/, '')
+}
+
+export async function signIn(kind: Session['kind'], address: string, user: string, password: string): Promise<Session> {
+  const url = serverUrl(address)
+  return kind === 'subsonic' ? subsonicSignIn(url, user, password) : jellyfinSignIn(url, user, password)
+}
+
+export async function quickConnect(address: string, onCode: (code: string) => void, signal: AbortSignal): Promise<Session> {
+  return jellyfinQuickConnect(serverUrl(address), onCode, signal)
 }
