@@ -133,6 +133,12 @@ export function jellyfin(session: JellyfinSession): Server {
       const tracks = unique(songs.Items.map(track))
       return { playlist: { id: item.Id, name: item.Name, songCount: tracks.length, cover: cover(item) }, tracks }
     },
+    // A song without lyrics answers 404.
+    async lyrics(song) {
+      const result: { Lyrics?: { Text: string; Start?: number }[] } | undefined = await get(`/Audio/${song.id}/Lyrics`).catch(() => undefined)
+      const lines = result?.Lyrics ?? []
+      if (lines.length) return { synced: lines.some((line) => line.Start !== undefined), lines: lines.map((line) => ({ time: (line.Start ?? 0) / 1e7, text: line.Text })) }
+    },
     async search(query) {
       const [artists, albums, songs] = await Promise.all([
         get('/Artists/AlbumArtists', { userId: session.userId, searchTerm: query, Limit: '12' }),

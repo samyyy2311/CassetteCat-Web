@@ -1,5 +1,5 @@
 import { md5 } from 'js-md5'
-import { getJson, unique, type Album, type Artist, type Playlist, type Server, type Track } from './server'
+import { getJson, unique, type Album, type Lyrics, type Artist, type Playlist, type Server, type Track } from './server'
 
 export type SubsonicSession = { kind: 'subsonic'; url: string; user: string; salt: string; token: string }
 
@@ -79,6 +79,13 @@ export function subsonic(session: SubsonicSession): Server {
     async playlist(id) {
       const item = (await call(session, 'getPlaylist', { id })).playlist
       return { playlist: playlist(item), tracks: unique((item.entry ?? []).map(track)) }
+    },
+    // Servers without the OpenSubsonic lyrics call answer with an error, which counts as no lyrics.
+    async lyrics(song) {
+      const found: { synced?: boolean; line?: { start?: number; value: string }[] }[] =
+        (await call(session, 'getLyricsBySongId', { id: song.id }).catch(() => undefined))?.lyricsList?.structuredLyrics ?? []
+      const best = found.find((lyrics) => lyrics.synced) ?? found[0]
+      if (best?.line?.length) return { synced: !!best.synced, lines: best.line.map((line) => ({ time: (line.start ?? 0) / 1000, text: line.value })) } satisfies Lyrics
     },
     async search(query) {
       const result = (await call(session, 'search3', { query, artistCount: '12', albumCount: '24', songCount: '50' })).searchResult3

@@ -89,7 +89,7 @@
         <Library {server} {section} />
       {/if}
     </main>
-    {#if nowPlayingOpen}<NowPlaying onclose={() => (nowPlayingOpen = false)} />{/if}
+    {#if nowPlayingOpen}<NowPlaying {server} onclose={() => (nowPlayingOpen = false)} />{/if}
     {#if queueOpen}<Queue />{/if}
     <Player bind:queueOpen bind:nowPlayingOpen />
   </div>
