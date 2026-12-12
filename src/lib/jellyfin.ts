@@ -1,5 +1,5 @@
 import { version } from '../../package.json'
-import { getJson, type Album, type Server, type Track } from './server'
+import { getJson, unique, type Album, type Artist, type Playlist, type Server, type Track } from './server'
 
 export type JellyfinSession = { kind: 'jellyfin'; url: string; userId: string; token: string; deviceId: string }
 
@@ -7,9 +7,14 @@ type JellyfinItem = {
   Id: string
   Name: string
   AlbumArtist?: string
+  AlbumArtists?: { Id: string }[]
   Artists?: string[]
+  Album?: string
+  AlbumId?: string
+  AlbumPrimaryImageTag?: string
   ProductionYear?: number
   RunTimeTicks?: number
+  ChildCount?: number
   ImageTags?: { Primary?: string }
 }
 
@@ -45,50 +50,67 @@ export function jellyfin(session: JellyfinSession): Server {
   const get = (path: string, params: Record<string, string> = {}) =>
     getJson(`${session.url}${path}?${new URLSearchParams(params)}`, { headers: { Authorization: authorization(session.deviceId, session.token) } })
   // Images and audio load through elements that can't send headers, so their addresses carry the token.
-  const cover = (id: string) => `${session.url}/Items/${id}/Images/Primary?${new URLSearchParams({ fillWidth: '500', fillHeight: '500', quality: '90', api_key: session.token })}`
+  const image = (id: string) => `${session.url}/Items/${id}/Images/Primary?${new URLSearchParams({ fillWidth: '500', fillHeight: '500', quality: '90', api_key: session.token })}`
+  const cover = (item: JellyfinItem) => (item.ImageTags?.Primary ? image(item.Id) : undefined)
   const album = (item: JellyfinItem): Album => ({
     id: item.Id,
     name: item.Name,
     artist: item.AlbumArtist ?? '',
+    artistId: item.AlbumArtists?.[0]?.Id,
     year: item.ProductionYear,
-    cover: item.ImageTags?.Primary ? cover(item.Id) : undefined,
+    cover: cover(item),
+  })
+  const track = (song: JellyfinItem): Track => ({
+    id: song.Id,
+    title: song.Name,
+    artist: song.Artists?.join(', ') || song.AlbumArtist || '',
+    album: song.Album ?? '',
+    duration: (song.RunTimeTicks ?? 0) / 1e7,
+    cover: song.AlbumId && song.AlbumPrimaryImageTag ? image(song.AlbumId) : undefined,
+    // The server sends a song as it is when the browser plays its format, and converts it to MP3 when not.
+    src: `${session.url}/Audio/${song.Id}/universal?${new URLSearchParams({
+      container: containers.join(','),
+      transcodingContainer: 'mp3',
+      transcodingProtocol: 'http',
+      audioCodec: 'mp3',
+      audioBitRate: '320000',
+      maxStreamingBitrate: '140000000',
+      userId: session.userId,
+      deviceId: session.deviceId,
+      api_key: session.token,
+    })}`,
   })
   const items = `/Users/${session.userId}/Items`
+  const albumsOf = (params: Record<string, string>) =>
+    get(items, { IncludeItemTypes: 'MusicAlbum', Recursive: 'true', Fields: 'ProductionYear', ...params }).then((result) => result.Items.map(album))
 
   return {
-    async albums() {
-      const result = await get(items, { IncludeItemTypes: 'MusicAlbum', Recursive: 'true', SortBy: 'SortName', Fields: 'ProductionYear' })
-      return result.Items.map(album)
+    albums() {
+      return albumsOf({ SortBy: 'SortName' })
     },
     async album(id) {
       const [item, songs] = await Promise.all([
         get(`${items}/${id}`),
         get(items, { ParentId: id, IncludeItemTypes: 'Audio', Recursive: 'true', SortBy: 'ParentIndexNumber,IndexNumber,SortName' }),
       ])
-      const shown = album(item)
-      const tracks = songs.Items.map(
-        (song: JellyfinItem): Track => ({
-          id: song.Id,
-          title: song.Name,
-          artist: song.Artists?.join(', ') || song.AlbumArtist || '',
-          album: shown.name,
-          duration: (song.RunTimeTicks ?? 0) / 1e7,
-          cover: shown.cover,
-          // The server sends a song as it is when the browser plays its format, and converts it to MP3 when not.
-          src: `${session.url}/Audio/${song.Id}/universal?${new URLSearchParams({
-            container: containers.join(','),
-            transcodingContainer: 'mp3',
-            transcodingProtocol: 'http',
-            audioCodec: 'mp3',
-            audioBitRate: '320000',
-            maxStreamingBitrate: '140000000',
-            userId: session.userId,
-            deviceId: session.deviceId,
-            api_key: session.token,
-          })}`,
-        }),
-      )
-      return { album: shown, tracks }
+      return { album: album(item), tracks: songs.Items.map(track) }
+    },
+    async artists() {
+      const result = await get('/Artists/AlbumArtists', { userId: session.userId, SortBy: 'SortName' })
+      return result.Items.map((item: JellyfinItem): Artist => ({ id: item.Id, name: item.Name, cover: cover(item) }))
+    },
+    async artist(id) {
+      const [item, albums] = await Promise.all([get(`${items}/${id}`), albumsOf({ AlbumArtistIds: id, SortBy: 'ProductionYear,SortName' })])
+      return { artist: { id: item.Id, name: item.Name, cover: cover(item) }, albums }
+    },
+    async playlists() {
+      const result = await get(items, { IncludeItemTypes: 'Playlist', MediaTypes: 'Audio', Recursive: 'true', SortBy: 'SortName', Fields: 'ChildCount' })
+      return result.Items.map((item: JellyfinItem): Playlist => ({ id: item.Id, name: item.Name, songCount: item.ChildCount ?? 0, cover: cover(item) }))
+    },
+    async playlist(id) {
+      const [item, songs] = await Promise.all([get(`${items}/${id}`), get(`/Playlists/${id}/Items`, { userId: session.userId })])
+      const tracks = unique(songs.Items.map(track))
+      return { playlist: { id: item.Id, name: item.Name, songCount: tracks.length, cover: cover(item) }, tracks }
     },
     async signOut() {
       await fetch(`${session.url}/Sessions/Logout`, { method: 'POST', headers: { Authorization: authorization(session.deviceId, session.token) } })

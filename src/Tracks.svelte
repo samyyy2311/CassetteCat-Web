@@ -1,39 +1,52 @@
 <script lang="ts">
-  import { ArrowLeft, ListEnd, ListStart, Play } from '@lucide/svelte'
+  import { ListEnd, ListStart, Play } from '@lucide/svelte'
   import Cover from './Cover.svelte'
   import { addToQueue, formatTime, play, playNext, player } from './lib/player.svelte'
   import type { Server } from './lib/server'
 
-  let { server, id }: { server: Server; id: string } = $props()
+  let { server, kind, id }: { server: Server; kind: 'album' | 'playlist'; id: string } = $props()
 
   const playingId = $derived(player.queue[player.index]?.id)
+  const songs = (count: number) => `${count} ${count === 1 ? 'song' : 'songs'}`
+
+  async function load() {
+    if (kind === 'playlist') {
+      const { playlist, tracks } = await server.playlist(id)
+      return { name: playlist.name, cover: playlist.cover, details: songs(tracks.length), tracks }
+    }
+    const { album, tracks } = await server.album(id)
+    const details = [album.year, songs(tracks.length)].filter(Boolean).join(' · ')
+    return { ...album, details, tracks }
+  }
 </script>
 
-<a class="back" href="#/"><ArrowLeft size={16} />Albums</a>
-
-{#await server.album(id)}
-  <p class="status">Loading the album…</p>
-{:then { album, tracks }}
+{#await load()}
+  <p class="status">Loading the {kind}…</p>
+{:then page}
   <header>
-    <div class="art"><Cover src={album.cover} /></div>
+    <div class="art"><Cover src={page.cover} /></div>
     <div>
-      <h1>{album.name}</h1>
-      <p class="meta">{album.artist}</p>
-      <p class="meta">{[album.year, `${tracks.length} ${tracks.length === 1 ? 'song' : 'songs'}`].filter(Boolean).join(' · ')}</p>
-      {#if tracks.length}
-        <button class="play" onclick={() => play(tracks, 0)}><Play size={16} fill="currentColor" />Play</button>
+      <h1>{page.name}</h1>
+      {#if 'artist' in page}
+        <p class="meta">
+          {#if page.artistId}<a href="#/artist/{encodeURIComponent(page.artistId)}">{page.artist}</a>{:else}{page.artist}{/if}
+        </p>
+      {/if}
+      <p class="meta">{page.details}</p>
+      {#if page.tracks.length}
+        <button class="play" onclick={() => play(page.tracks, 0)}><Play size={16} fill="currentColor" />Play</button>
       {/if}
     </div>
   </header>
 
   <ol>
-    {#each tracks as track, index (track.id)}
+    {#each page.tracks as track, index (track.id)}
       <li class:current={track.id === playingId}>
-        <button class="song" onclick={() => play(tracks, index)}>
+        <button class="song" onclick={() => play(page.tracks, index)}>
           <span class="number">{index + 1}</span>
           <span class="title">
             {track.title}
-            {#if track.artist !== album.artist}<span class="artist">{track.artist}</span>{/if}
+            {#if !('artist' in page) || track.artist !== page.artist}<span class="artist">{track.artist}</span>{/if}
           </span>
           <span class="time">{formatTime(track.duration)}</span>
         </button>
@@ -47,24 +60,12 @@
 {/await}
 
 <style>
-  .back {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    margin: 16px 24px 0;
-    color: var(--text-secondary);
-  }
-
-  .back:hover {
-    color: var(--text-primary);
-  }
-
   header {
     display: flex;
     flex-wrap: wrap;
     gap: 24px;
     align-items: end;
-    padding: 16px 24px 24px;
+    padding: 24px;
   }
 
   .art {
@@ -78,6 +79,11 @@
   .meta {
     margin: 4px 0 0;
     color: var(--text-secondary);
+  }
+
+  .meta a:hover {
+    color: var(--text-primary);
+    text-decoration: underline;
   }
 
   .play {
