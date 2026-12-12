@@ -1,7 +1,14 @@
-<script lang="ts">
-  import Cover from './Cover.svelte'
+<script lang="ts" module>
+  import type { Album, Artist } from './lib/server'
 
   type Card = { id: string; href: string; name: string; detail: string; cover?: string }
+
+  export const albumCard = (album: Album, detail = album.artist): Card => ({ ...album, href: `#/album/${encodeURIComponent(album.id)}`, detail })
+  export const artistCard = (artist: Artist): Card => ({ ...artist, href: `#/artist/${encodeURIComponent(artist.id)}`, detail: '' })
+</script>
+
+<script lang="ts">
+  import Cover from './Cover.svelte'
 
   let { cards, round = false }: { cards: Card[]; round?: boolean } = $props()
 </script>

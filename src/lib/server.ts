@@ -13,6 +13,7 @@ export type Server = {
   artist(id: string): Promise<{ artist: Artist; albums: Album[] }>
   playlists(): Promise<Playlist[]>
   playlist(id: string): Promise<{ playlist: Playlist; tracks: Track[] }>
+  search(query: string): Promise<{ artists: Artist[]; albums: Album[]; tracks: Track[] }>
   signOut(): Promise<void>
 }
 
