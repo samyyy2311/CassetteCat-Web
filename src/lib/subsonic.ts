@@ -80,6 +80,9 @@ export function subsonic(session: SubsonicSession): Server {
       const item = (await call(session, 'getPlaylist', { id })).playlist
       return { playlist: playlist(item), tracks: unique((item.entry ?? []).map(track)) }
     },
+    async mix(id) {
+      return ((await call(session, 'getSimilarSongs', { id, count: '50' })).similarSongs?.song ?? []).map(track)
+    },
     // Servers without the OpenSubsonic lyrics call answer with an error, which counts as no lyrics.
     async lyrics(song) {
       const found: { synced?: boolean; line?: { start?: number; value: string }[] }[] =
