@@ -4,6 +4,7 @@
   import { stop } from './lib/player.svelte'
   import { connect, type Session } from './lib/session'
   import Library from './Library.svelte'
+  import NowPlaying from './NowPlaying.svelte'
   import Player from './Player.svelte'
   import Queue from './Queue.svelte'
   import Search from './Search.svelte'
@@ -13,6 +14,7 @@
   let session = $state<Session | null>(JSON.parse(localStorage.getItem('session') ?? 'null'))
   let hash = $state(location.hash)
   let queueOpen = $state(false)
+  let nowPlayingOpen = $state(false)
 
   const server = $derived(session && connect(session))
   const route = $derived.by(() => {
@@ -46,6 +48,7 @@
     server?.signOut().catch(() => {})
     stop()
     queueOpen = false
+    nowPlayingOpen = false
     localStorage.removeItem('session')
     session = null
     history.replaceState(null, '', location.pathname)
@@ -53,7 +56,12 @@
   }
 </script>
 
-<svelte:window onhashchange={() => (hash = location.hash)} />
+<svelte:window
+  onhashchange={() => {
+    hash = location.hash
+    nowPlayingOpen = false
+  }}
+/>
 
 {#if server}
   <div class="app" class:queue-open={queueOpen}>
@@ -81,8 +89,9 @@
         <Library {server} {section} />
       {/if}
     </main>
+    {#if nowPlayingOpen}<NowPlaying onclose={() => (nowPlayingOpen = false)} />{/if}
     {#if queueOpen}<Queue />{/if}
-    <Player bind:queueOpen />
+    <Player bind:queueOpen bind:nowPlayingOpen />
   </div>
 {:else}
   <SignIn onsignin={signIn} />
@@ -102,6 +111,12 @@
 
   .app > :global(aside) {
     width: 340px;
+  }
+
+  /* Now Playing covers the page in the same cell, so the page keeps its place and isn't loaded again on closing. */
+  main,
+  .app > :global(.now-playing) {
+    grid-area: 2 / 1;
   }
 
   @media (max-width: 800px) {
@@ -124,7 +139,8 @@
       width: 100%;
     }
 
-    .queue-open main {
+    .queue-open main,
+    .queue-open > :global(.now-playing) {
       display: none;
     }
 

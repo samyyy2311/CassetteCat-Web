@@ -3,7 +3,7 @@
   import Cover from './Cover.svelte'
   import { cycleRepeat, formatTime, next, player, previous, seek, setVolume, toggle, toggleShuffle } from './lib/player.svelte'
 
-  let { queueOpen = $bindable() }: { queueOpen: boolean } = $props()
+  let { queueOpen = $bindable(), nowPlayingOpen = $bindable() }: { queueOpen: boolean; nowPlayingOpen: boolean } = $props()
 
   const track = $derived(player.queue[player.index])
   const duration = $derived(player.duration || track?.duration || 0)
@@ -12,13 +12,13 @@
 
 {#if track}
   <footer>
-    <div class="track">
-      <div class="art"><Cover src={track.cover} /></div>
-      <div class="text">
+    <button class="track" aria-label="Now Playing" aria-pressed={nowPlayingOpen} onclick={() => (nowPlayingOpen = !nowPlayingOpen)}>
+      <span class="art"><Cover src={track.cover} /></span>
+      <span class="text">
         <span class="title">{track.title}</span>
         <span class="artist">{player.error || track.artist}</span>
-      </div>
-    </div>
+      </span>
+    </button>
 
     <div class="center">
       <div class="controls">
@@ -86,7 +86,15 @@
     display: flex;
     gap: 12px;
     align-items: center;
+    width: auto;
+    height: auto;
     min-width: 0;
+    border-radius: 8px;
+    text-align: left;
+  }
+
+  .track:hover .title {
+    color: var(--accent-text);
   }
 
   .art {
