@@ -48,6 +48,7 @@ export function subsonic(session: SubsonicSession): Server {
           id: song.id,
           title: song.title,
           artist: song.artist ?? '',
+          album: item.name,
           duration: song.duration ?? 0,
           cover: cover(song.coverArt ?? item.coverArt),
           src: endpoint(session, 'stream', { id: song.id }),
