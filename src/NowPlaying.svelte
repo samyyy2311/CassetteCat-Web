@@ -43,7 +43,11 @@
       <h1>{track.title}</h1>
       <p>{track.artist}</p>
       <p class="album">{track.album}</p>
-      <div class="actions"><MixButton {server} id={track.id} seed={track} /></div>
+      <div class="actions">
+        {#key track.id}
+          <MixButton {server} id={track.id} seed={track} />
+        {/key}
+      </div>
     </div>
     <div class="lyrics">
       {#await lyrics}

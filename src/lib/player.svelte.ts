@@ -113,6 +113,14 @@ export function play(queue: Track[], index: number) {
   }
 }
 
+// A mix that starts with the song already loaded carries on from it, without starting it over.
+export function continueWith(tracks: Track[]) {
+  if (tracks[0].id !== player.queue[player.index]?.id) return play(tracks, 0)
+  original = tracks
+  setQueue(tracks)
+  audio.play().catch(() => {})
+}
+
 export function jump(index: number) {
   load(index)
 }

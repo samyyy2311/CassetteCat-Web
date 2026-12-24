@@ -1,6 +1,6 @@
 <script lang="ts">
   import { AudioLines } from '@lucide/svelte'
-  import { play } from './lib/player.svelte'
+  import { continueWith, play } from './lib/player.svelte'
   import type { Server, Track } from './lib/server'
 
   let { server, id, seed }: { server: Server; id: string; seed?: Track } = $props()
@@ -14,8 +14,9 @@
     try {
       const found = await server.mix(id)
       const tracks = seed ? [seed, ...found.filter((track) => track.id !== seed.id)] : found
-      if (tracks.length > (seed ? 1 : 0)) play(tracks, 0)
-      else error = 'Your server found no similar songs.'
+      if (tracks.length === (seed ? 1 : 0)) error = 'Your server found no similar songs.'
+      else if (seed) continueWith(tracks)
+      else play(tracks, 0)
     } catch (failure) {
       error = (failure as Error).message
     } finally {
