@@ -6,7 +6,8 @@ export const player = $state({ queue: [] as Track[], index: -1, paused: true, ti
 
 audio.onplay = audio.onpause = () => (player.paused = audio.paused)
 audio.ontimeupdate = () => (player.time = audio.currentTime)
-audio.ondurationchange = () => (player.duration = audio.duration || 0)
+// A song converted while it streams has no known length, so the library's is shown instead.
+audio.ondurationchange = () => (player.duration = Number.isFinite(audio.duration) ? audio.duration : 0)
 audio.onended = () => skip(1)
 audio.onerror = () => (player.error = "This song couldn't be played.")
 
