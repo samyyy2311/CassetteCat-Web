@@ -1,7 +1,8 @@
 <script lang="ts">
-  import { ChevronLeft, Clock, LogOut, Music, Search as SearchIcon } from '@lucide/svelte'
+  import { ChevronLeft, Clock, House, LogOut, Music, Search as SearchIcon } from '@lucide/svelte'
   import Artist from './Artist.svelte'
-  import { reportTo, stop } from './lib/player.svelte'
+  import Home from './Home.svelte'
+  import { next, player, previous, reportTo, seek, stop, toggle } from './lib/player.svelte'
   import { disconnectListenBrainz, reporter, sendUnsent } from './lib/plays'
   import { connect, type Session } from './lib/session'
   import { load, store } from './lib/storage'
@@ -10,6 +11,7 @@
   import Player from './Player.svelte'
   import Record from './Record.svelte'
   import Search from './Search.svelte'
+  import Songs from './Songs.svelte'
   import SignIn from './SignIn.svelte'
   import Tracks from './Tracks.svelte'
 
@@ -49,14 +51,31 @@
     }, 250)
   }
 
-  const section = $derived(({ artists: 'artists', artist: 'artists', playlists: 'playlists', playlist: 'playlists' } as const)[route.view] ?? 'albums')
+  const section = $derived(({ artists: 'artists', artist: 'artists', songs: 'songs', playlists: 'playlists', playlist: 'playlists', favorites: 'favorites' } as const)[route.view] ?? 'albums')
   const detail = $derived(['album', 'artist', 'playlist'].includes(route.view))
-  const page = $derived(route.view === 'search' || route.view === 'record' ? route.view : 'library')
-  const titles = { library: 'Library', search: 'Search', record: 'Listening Record' }
+  const page = $derived(route.view === 'search' || route.view === 'record' ? route.view : route.view === '' ? 'home' : 'library')
+  const titles = { home: 'Home', library: 'Library', search: 'Search', record: 'Listening Record' }
 
   // A desktop has room for the lyrics beside the song; a phone starts on the cover.
   function openNowPlaying(view?: 'lyrics' | 'queue') {
     nowPlaying = view ?? (matchMedia('(max-width: 800px)').matches ? 'song' : 'lyrics')
+  }
+
+  $effect(() => {
+    const track = player.queue[player.index]
+    document.title = track ? [track.title, track.artist].filter(Boolean).join(' · ') : 'CassetteCat'
+  })
+
+  // Space plays and pauses, the arrows seek, and Shift with an arrow changes song.
+  function keys(event: KeyboardEvent) {
+    const busy = (event.target as Element).closest('input, textarea, button, a, dialog')
+    if (busy || event.ctrlKey || event.metaKey || event.altKey || !server || !player.queue.length) return
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+    if (event.key === ' ') toggle()
+    else if (!step) return
+    else if (event.shiftKey) (step < 0 ? previous : next)()
+    else seek(player.time + step * 10)
+    event.preventDefault()
   }
 
   function signIn(signedIn: Session) {
@@ -78,6 +97,7 @@
 </script>
 
 <svelte:window
+  onkeydown={keys}
   onhashchange={() => {
     hash = location.hash
     clearTimeout(searchTimer)
@@ -97,7 +117,8 @@
   <div class="app">
     <nav aria-label="Main" inert={!!nowPlaying}>
       <img src="/favicon.ico" alt="CassetteCat" width="40" height="40" />
-      {@render link('#/', 'Library', Music, page === 'library')}
+      {@render link('#/', 'Home', House, page === 'home')}
+      {@render link('#/albums', 'Library', Music, page === 'library')}
       {@render link('#/search/', 'Search', SearchIcon, page === 'search')}
       {@render link('#/record', 'Record', Clock, page === 'record')}
       <button aria-label="Sign Out" title="Sign Out" onclick={signOut}>
@@ -115,9 +136,11 @@
         <h1>{titles[page]}</h1>
         {#if page === 'library'}
           <div class="tabs">
-            <a href="#/" aria-current={section === 'albums' ? 'page' : undefined}>Albums</a>
+            <a href="#/albums" aria-current={section === 'albums' ? 'page' : undefined}>Albums</a>
             <a href="#/artists" aria-current={section === 'artists' ? 'page' : undefined}>Artists</a>
+            <a href="#/songs" aria-current={section === 'songs' ? 'page' : undefined}>Songs</a>
             <a href="#/playlists" aria-current={section === 'playlists' ? 'page' : undefined}>Playlists</a>
+            <a href="#/favorites" aria-current={section === 'favorites' ? 'page' : undefined}>Favorites</a>
           </div>
         {:else if page === 'search'}
           <label class="search">
@@ -143,16 +166,22 @@
         <Tracks {server} kind={route.view} id={route.id} />
       {:else if route.view === 'search'}
         <Search {server} query={route.id} />
+      {:else if page === 'home'}
+        <Home {server} />
       {:else if route.view === 'record'}
         <Record />
       {:else if route.view === 'artist'}
         <Artist {server} id={route.id} />
+      {:else if section === 'songs' || section === 'favorites'}
+        {#key section}
+          <Songs {server} favorites={section === 'favorites'} />
+        {/key}
       {:else}
         <Library {server} {section} />
       {/if}
     </main>
 
-    <Player inert={!!nowPlaying} onopen={openNowPlaying} />
+    <Player {server} inert={!!nowPlaying} onopen={openNowPlaying} />
     {#if nowPlaying}<NowPlaying {server} bind:view={nowPlaying} onclose={() => (nowPlaying = null)} />{/if}
   </div>
 {:else}
@@ -339,6 +368,10 @@
     header {
       gap: 0 24px;
       padding: 12px 20px 0;
+    }
+
+    .tabs {
+      gap: 16px;
     }
 
     header h1,

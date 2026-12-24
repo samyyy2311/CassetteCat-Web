@@ -1,11 +1,13 @@
 <script lang="ts">
   import { Download } from '@lucide/svelte'
   import { unsaved } from './lib/storage'
-  import { connectListenBrainz, disconnectListenBrainz, exportRecord, listenBrainz, record, sendUnsent, summary } from './lib/plays'
+  import { connectListenBrainz, disconnectListenBrainz, exportRecord, listenBrainz, months, record, sendUnsent, summary } from './lib/plays'
 
   let plays = $state.raw(record())
   let full = $state(unsaved('record'))
   const totals = $derived(summary(plays))
+  const rewind = $derived(months(plays))
+  const monthName = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
   const recent = $derived(plays.slice(-50).reverse())
 
   // A song finishing while this page is open adds to what it shows.
@@ -75,6 +77,23 @@
       {/if}
     {/each}
   </div>
+
+  {#if rewind.length}
+    <section>
+      <h2>Rewind</h2>
+      <ul class="rewind">
+        {#each rewind as month (month.month)}
+          <li>
+            <p class="eyebrow">{monthName.format(month.month)}</p>
+            <strong>{month.minutes} min</strong>
+            <p>{month.plays} full {month.plays === 1 ? 'play' : 'plays'}</p>
+            {#if month.artists[0]?.[0]}<p>Top artist: {month.artists[0][0]}</p>{/if}
+            <p>Top song: {month.songs[0][0]}</p>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  {/if}
 
   <section>
     <h2>Recent</h2>
@@ -188,6 +207,29 @@
 
   .top section {
     padding: 0;
+  }
+
+  .rewind {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rewind li {
+    display: block;
+    padding: 16px;
+    border: 1px solid var(--surface-elevated);
+    border-radius: 12px;
+    background: var(--surface-card);
+  }
+
+  .rewind strong {
+    display: block;
+    margin-top: 8px;
+    font: 600 28px var(--display-font);
   }
 
   ol {

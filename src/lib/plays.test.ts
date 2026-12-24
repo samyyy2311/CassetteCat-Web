@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { exportRecord, fullPlay, scrobbles, summary, type Play } from './plays'
+import { exportRecord, fullPlay, months, scrobbles, summary, type Play } from './plays'
 
 const play = (title: string, counted: boolean, artist = 'Ann'): Play => ({ at: 1_700_000_000_500, title, artist, album: '', ms: 90_000, counted })
 
@@ -22,4 +22,9 @@ test('sums and exports only full plays', () => {
   const lines = exportRecord(plays).split('\n')
   expect(lines).toHaveLength(2)
   expect(JSON.parse(lines[0])).toMatchObject({ listened_at: 1_700_000_000, track_metadata: { artist_name: 'Ann', track_name: 'One' } })
+})
+
+test('groups the record by month, newest first', () => {
+  const on = (month: number, counted = true) => ({ ...play('One', counted), at: new Date(2026, month, 15).getTime() })
+  expect(months([on(0), on(2), on(2), on(1, false)]).map(({ month, plays }) => [new Date(month).getMonth(), plays])).toEqual([[2, 2], [0, 1]])
 })

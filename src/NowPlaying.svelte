@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { ChevronDown, ListMusic, Quote } from '@lucide/svelte'
+  import { ChevronDown, ListMusic, ListPlus, Quote } from '@lucide/svelte'
   import { fly } from 'svelte/transition'
+  import AddToPlaylist from './AddToPlaylist.svelte'
   import Cover from './Cover.svelte'
+  import Heart from './Heart.svelte'
   import { lyricsFor } from './lib/lyrics'
   import { ms } from './lib/motion'
   import { player, seek } from './lib/player.svelte'
@@ -17,6 +19,7 @@
   const track = $derived(player.queue[player.index])
   const lyrics = $derived(track && view === 'lyrics' ? lyricsFor(server, track) : undefined)
   let lines = $state<HTMLOListElement>()
+  let adding = $state(false)
 
   function current(times: { time: number }[]) {
     return times.findLastIndex((line) => line.time <= player.time)
@@ -38,7 +41,7 @@
   const show = (next: 'lyrics' | 'queue') => (view = view === next ? 'song' : next)
 </script>
 
-<svelte:window onkeydown={(event) => event.key === 'Escape' && onclose()} />
+<svelte:window onkeydown={(event) => event.key === 'Escape' && !document.querySelector('dialog[open]') && onclose()} />
 
 <section class="now-playing" class:with-panel={view !== 'song'} aria-label="Now Playing" transition:fly={{ y: 48, duration: ms(280) }}>
   <header>
@@ -65,12 +68,18 @@
         <Transport large />
         <div class="below">
           <Volume />
+          {#key track.src}
+            <Heart {server} {track} class="round" />
+          {/key}
+          <button class="round" aria-label="Add to a playlist" title="Add to Playlist" onclick={() => (adding = true)}><ListPlus size={18} /></button>
           {#key track.id}
             <MixButton {server} id={track.id} seed={track} />
           {/key}
         </div>
       </div>
     </div>
+
+    {#if adding}<AddToPlaylist {server} {track} onclose={() => (adding = false)} />{/if}
 
     {#if view === 'queue'}
       <div class="panel"><Queue /></div>

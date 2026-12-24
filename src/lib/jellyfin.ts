@@ -1,5 +1,5 @@
 import { version } from '../../package.json'
-import { getJson, randomHex, unique, type Album, type Artist, type Playlist, type Server, type Track } from './server'
+import { getJson, randomHex, songPage, unique, type Album, type Artist, type Playlist, type Server, type Track } from './server'
 
 export type JellyfinSession = { kind: 'jellyfin'; url: string; userId: string; token: string; deviceId: string }
 
@@ -16,6 +16,7 @@ type JellyfinItem = {
   RunTimeTicks?: number
   ChildCount?: number
   ImageTags?: { Primary?: string }
+  UserData?: { IsFavorite?: boolean }
 }
 
 // What Jellyfin may send as it is, as `container|codec`: playing a container doesn't mean playing everything in it.
@@ -104,15 +105,45 @@ export function jellyfin(session: JellyfinSession): Server {
       deviceId: session.deviceId,
       api_key: session.token,
     })}`,
+    favorite: song.UserData?.IsFavorite,
   })
   const artist = (item: JellyfinItem): Artist => ({ id: item.Id, name: item.Name, cover: cover(item) })
+  const send = (method: 'POST' | 'DELETE', path: string, body?: object) =>
+    getJson(`${session.url}${path}`, {
+      method,
+      headers: { Authorization: authorization(session.deviceId, session.token), ...(body && { 'Content-Type': 'application/json' }) },
+      body: body && JSON.stringify(body),
+    })
   const items = `/Users/${session.userId}/Items`
+  const songsBy = (params: Record<string, string>) =>
+    get(items, { IncludeItemTypes: 'Audio', Recursive: 'true', SortBy: 'SortName', ...params }).then((result) => result.Items.map(track))
   const albumsOf = (params: Record<string, string>) =>
     get(items, { IncludeItemTypes: 'MusicAlbum', Recursive: 'true', Fields: 'ProductionYear', ...params }).then((result) => result.Items.map(album))
 
   return {
     albums() {
       return albumsOf({ SortBy: 'SortName' })
+    },
+    recent() {
+      return albumsOf({ SortBy: 'DateCreated', SortOrder: 'Descending', Limit: '12' })
+    },
+    async random() {
+      return (await get(items, { IncludeItemTypes: 'Audio', Recursive: 'true', SortBy: 'Random', Limit: '200' })).Items.map(track)
+    },
+    songs(offset) {
+      return songsBy({ StartIndex: String(offset), Limit: String(songPage) })
+    },
+    favorites() {
+      return songsBy({ Filters: 'IsFavorite' })
+    },
+    async setFavorite(id, favorite) {
+      await send(favorite ? 'POST' : 'DELETE', `/Users/${session.userId}/FavoriteItems/${id}`)
+    },
+    async createPlaylist(name, id) {
+      await send('POST', '/Playlists', { Name: name, Ids: [id], UserId: session.userId, MediaType: 'Audio' })
+    },
+    async addToPlaylist(playlistId, id) {
+      await send('POST', `/Playlists/${playlistId}/Items?${new URLSearchParams({ ids: id, userId: session.userId })}`)
     },
     async album(id) {
       const [item, songs] = await Promise.all([
@@ -161,10 +192,7 @@ export function jellyfin(session: JellyfinSession): Server {
     // Jellyfin keeps showing a reported song until it hears the song stopped, so only finished plays are sent.
     async nowPlaying() {},
     async scrobble(song, startedAt) {
-      await getJson(`${session.url}/Users/${session.userId}/PlayedItems/${song.id}?${new URLSearchParams({ datePlayed: new Date(startedAt).toISOString() })}`, {
-        method: 'POST',
-        headers: { Authorization: authorization(session.deviceId, session.token) },
-      })
+      await send('POST', `/Users/${session.userId}/PlayedItems/${song.id}?${new URLSearchParams({ datePlayed: new Date(startedAt).toISOString() })}`)
     },
     async signOut() {
       await fetch(`${session.url}/Sessions/Logout`, { method: 'POST', headers: { Authorization: authorization(session.deviceId, session.token) } })

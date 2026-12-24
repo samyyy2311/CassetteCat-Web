@@ -1,10 +1,10 @@
 import { md5 } from 'js-md5'
-import { getJson, randomHex, unique, type Album, type Lyrics, type Artist, type Playlist, type Server, type Track } from './server'
+import { getJson, randomHex, songPage, unique, type Album, type Lyrics, type Artist, type Playlist, type Server, type Track } from './server'
 
 export type SubsonicSession = { kind: 'subsonic'; url: string; user: string; salt: string; token: string }
 
 type SubsonicAlbum = { id: string; name: string; artist?: string; artistId?: string; year?: number; coverArt?: string }
-type SubsonicSong = { id: string; title: string; artist?: string; album?: string; duration?: number; coverArt?: string }
+type SubsonicSong = { id: string; title: string; artist?: string; album?: string; duration?: number; coverArt?: string; starred?: string }
 type SubsonicArtist = { id: string; name: string; coverArt?: string }
 type SubsonicPlaylist = { id: string; name: string; songCount?: number; coverArt?: string }
 
@@ -47,6 +47,7 @@ export function subsonic(session: SubsonicSession): Server {
     duration: song.duration ?? 0,
     cover: cover(song.coverArt),
     src: endpoint(session, 'stream', { id: song.id }),
+    favorite: !!song.starred,
   })
   const artist = (item: SubsonicArtist): Artist => ({ id: item.id, name: item.name, cover: cover(item.coverArt) })
   const playlist = (item: SubsonicPlaylist): Playlist => ({ id: item.id, name: item.name, songCount: item.songCount ?? 0, cover: cover(item.coverArt) })
@@ -60,6 +61,28 @@ export function subsonic(session: SubsonicSession): Server {
         albums.push(...page.map(album))
         if (page.length < pageSize) return albums
       }
+    },
+    async recent() {
+      return ((await call(session, 'getAlbumList2', { type: 'newest', size: '12' })).albumList2.album ?? []).map(album)
+    },
+    async random() {
+      return ((await call(session, 'getRandomSongs', { size: '200' })).randomSongs?.song ?? []).map(track)
+    },
+    async songs(offset) {
+      const params = { query: '', artistCount: '0', albumCount: '0', songCount: String(songPage), songOffset: String(offset) }
+      return ((await call(session, 'search3', params)).searchResult3?.song ?? []).map(track)
+    },
+    async favorites() {
+      return ((await call(session, 'getStarred2')).starred2?.song ?? []).map(track)
+    },
+    async setFavorite(id, favorite) {
+      await call(session, favorite ? 'star' : 'unstar', { id })
+    },
+    async createPlaylist(name, songId) {
+      await call(session, 'createPlaylist', { name, songId })
+    },
+    async addToPlaylist(playlistId, songIdToAdd) {
+      await call(session, 'updatePlaylist', { playlistId, songIdToAdd })
     },
     async album(id) {
       const item = (await call(session, 'getAlbum', { id })).album

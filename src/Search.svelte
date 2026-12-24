@@ -33,7 +33,7 @@
 {:else}
   {#if result.tracks.length}
     <h2>Songs</h2>
-    <TrackList tracks={result.tracks} />
+    <TrackList {server} tracks={result.tracks} />
   {/if}
   {#if result.albums.length}
     <h2>Albums</h2>

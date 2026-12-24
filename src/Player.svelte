@@ -1,12 +1,14 @@
 <script lang="ts">
   import { ListMusic, Pause, Play, Quote, SkipForward } from '@lucide/svelte'
   import Cover from './Cover.svelte'
+  import Heart from './Heart.svelte'
   import { next, player, toggle } from './lib/player.svelte'
+  import type { Server } from './lib/server'
   import Seek from './Seek.svelte'
   import Transport from './Transport.svelte'
   import Volume from './Volume.svelte'
 
-  let { inert, onopen }: { inert: boolean; onopen: (view?: 'lyrics' | 'queue') => void } = $props()
+  let { server, inert, onopen }: { server: Server; inert: boolean; onopen: (view?: 'lyrics' | 'queue') => void } = $props()
 
   const track = $derived(player.queue[player.index])
   const progress = $derived((player.time / (player.duration || track?.duration || 1)) * 100)
@@ -14,6 +16,7 @@
 
 {#if track}
   <footer {inert} style:--progress="{progress}%">
+    <div class="now">
     <button class="track" aria-label="Now Playing" onclick={() => onopen()}>
       <span class="art"><Cover src={track.cover} /></span>
       <span class="text">
@@ -21,6 +24,8 @@
         <span class="artist">{player.error || track.artist}</span>
       </span>
     </button>
+    {#key track.src}<Heart {server} {track} class="round heart" />{/key}
+    </div>
 
     <div class="center">
       <Transport />
@@ -53,6 +58,13 @@
     padding: 12px 24px;
     border-top: 1px solid var(--surface-card);
     background: var(--surface-dock);
+  }
+
+  .now {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
   }
 
   .track {
@@ -142,7 +154,8 @@
     }
 
     .center,
-    .extras {
+    .extras,
+    .now :global(.heart) {
       display: none;
     }
 

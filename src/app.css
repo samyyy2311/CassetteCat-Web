@@ -159,6 +159,15 @@ input[type='range']::-moz-range-thumb {
   background: var(--text-primary);
 }
 
+/* Read out, not shown. */
+.sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
 .status {
   padding: 48px 24px;
   color: var(--text-secondary);

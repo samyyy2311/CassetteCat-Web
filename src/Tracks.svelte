@@ -45,7 +45,7 @@
     </div>
   </header>
 
-  <TrackList tracks={page.tracks} albumArtist={'artist' in page ? page.artist : undefined} />
+  <TrackList {server} tracks={page.tracks} albumArtist={'artist' in page ? page.artist : undefined} />
 {:catch error}
   <p class="status">{error.message}</p>
 {/await}

@@ -133,6 +133,20 @@ export function exportRecord(plays: Play[]) {
     .join('\n')
 }
 
+// The record by month, newest first, leaving out months without a full play.
+export function months(plays: Play[]) {
+  const byMonth = new Map<number, Play[]>()
+  for (const play of plays) {
+    const date = new Date(play.at)
+    const month = new Date(date.getFullYear(), date.getMonth()).getTime()
+    byMonth.set(month, [...(byMonth.get(month) ?? []), play])
+  }
+  return [...byMonth]
+    .sort(([a], [b]) => b - a)
+    .map(([month, played]) => ({ month, ...summary(played) }))
+    .filter((month) => month.plays)
+}
+
 export function summary(plays: Play[]) {
   const top = (key: (play: Play) => string) => {
     const counts = new Map<string, number>()
