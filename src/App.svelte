@@ -20,6 +20,11 @@
     session = signedIn
   }
 
+  // On a phone the queue covers the page, so going somewhere closes it.
+  function showPage() {
+    if (matchMedia('(max-width: 800px)').matches) queueOpen = false
+  }
+
   function signOut() {
     // Signing out here stands even when the server can't be told.
     server?.signOut().catch(() => {})
@@ -32,12 +37,17 @@
   }
 </script>
 
-<svelte:window onhashchange={() => (hash = location.hash)} />
+<svelte:window
+  onhashchange={() => {
+    hash = location.hash
+    showPage()
+  }}
+/>
 
 {#if server}
   <div class="app" class:queue-open={queueOpen}>
     <nav>
-      <a class="brand" href="#/">CassetteCat</a>
+      <a class="brand" href="#/" onclick={showPage}>CassetteCat</a>
       <button onclick={signOut}><LogOut size={16} />Sign Out</button>
     </nav>
     <main>
