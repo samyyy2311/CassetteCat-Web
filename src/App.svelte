@@ -61,6 +61,8 @@
 <svelte:window
   onhashchange={() => {
     hash = location.hash
+    clearTimeout(searchTimer)
+    searchText = route.view === 'search' ? route.id : ''
     showPage()
   }}
 />
@@ -112,37 +114,6 @@
 
   .app > :global(aside) {
     width: 340px;
-  }
-
-  @media (max-width: 800px) {
-    nav {
-      gap: 16px;
-      padding: 12px 16px;
-    }
-
-    nav {
-      flex-wrap: wrap;
-    }
-
-    .brand,
-    nav button span {
-      display: none;
-    }
-
-    .search {
-      order: 1;
-      width: 100%;
-    }
-
-    .queue-open main {
-      display: none;
-    }
-
-    .app > :global(aside) {
-      grid-column: 1 / -1;
-      width: auto;
-      border-left: 0;
-    }
   }
 
   nav {
@@ -217,5 +188,34 @@
 
   main {
     overflow-y: auto;
+  }
+
+  @media (max-width: 800px) {
+    nav {
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+    }
+
+    .brand,
+    nav button span {
+      display: none;
+    }
+
+    .search {
+      order: 1;
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    .queue-open main {
+      display: none;
+    }
+
+    .app > :global(aside) {
+      grid-column: 1 / -1;
+      width: auto;
+      border-left: 0;
+    }
   }
 </style>
