@@ -17,6 +17,8 @@ export type Server = {
   playlist(id: string): Promise<{ playlist: Playlist; tracks: Track[] }>
   mix(id: string): Promise<Track[]>
   lyrics(track: Track): Promise<Lyrics | undefined>
+  nowPlaying(track: Track): Promise<void>
+  scrobble(track: Track, startedAt: number): Promise<void>
   search(query: string): Promise<{ artists: Artist[]; albums: Album[]; tracks: Track[] }>
   signOut(): Promise<void>
 }

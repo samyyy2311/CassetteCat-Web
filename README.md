@@ -25,11 +25,11 @@ CassetteCat Web is in early development. It can:
 - sign in to a Subsonic, OpenSubsonic or Jellyfin server, including with Jellyfin Quick Connect;
 - browse albums, artists and playlists, and search as you type;
 - play with a queue, shuffle, repeat, media keys and lock screen controls, and pick up where you left off;
-- show synced lyrics and start an Instant Mix.
+- show synced lyrics and start an Instant Mix;
+- send what you play to your server and to ListenBrainz, and keep a Listening Record in your browser that you can export.
 
 Still planned:
 
-- send what you play to your server and to ListenBrainz, and keep a Listening Record in your browser;
 - control CassetteCat Desktop from any phone, including an iPhone.
 
 Your server address, sign-in and place in the queue stay in your browser. There's nothing to sign up for. When your server has no lyrics for a song, its title, artist, album and length are sent to [LRCLIB](https://lrclib.net) to look them up.

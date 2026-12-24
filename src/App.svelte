@@ -1,12 +1,14 @@
 <script lang="ts">
   import { LogOut, Search as SearchIcon } from '@lucide/svelte'
   import Artist from './Artist.svelte'
-  import { stop } from './lib/player.svelte'
+  import { reportTo, stop } from './lib/player.svelte'
+  import { disconnectListenBrainz, reporter, sendUnsent } from './lib/plays'
   import { connect, type Session } from './lib/session'
   import Library from './Library.svelte'
   import NowPlaying from './NowPlaying.svelte'
   import Player from './Player.svelte'
   import Queue from './Queue.svelte'
+  import Record from './Record.svelte'
   import Search from './Search.svelte'
   import SignIn from './SignIn.svelte'
   import Tracks from './Tracks.svelte'
@@ -17,6 +19,11 @@
   let nowPlayingOpen = $state(false)
 
   const server = $derived(session && connect(session))
+  $effect(() => {
+    reportTo(server ? reporter(server) : undefined)
+    if (server) sendUnsent()
+  })
+
   const route = $derived.by(() => {
     const [, view = '', id = ''] = hash.match(/^#\/(\w*)\/?(.*)$/) ?? []
     return { view, id: decodeURIComponent(id) }
@@ -37,7 +44,7 @@
   }
 
   const section = $derived(({ artists: 'artists', artist: 'artists', playlists: 'playlists', playlist: 'playlists' } as const)[route.view] ?? 'albums')
-  const tab = $derived(route.view === 'search' ? undefined : section)
+  const tab = $derived(route.view === 'search' || route.view === 'record' ? undefined : section)
 
   function signIn(signedIn: Session) {
     localStorage.setItem('session', JSON.stringify(signedIn))
@@ -54,6 +61,7 @@
     // Signing out here stands even when the server can't be told.
     server?.signOut().catch(() => {})
     stop()
+    disconnectListenBrainz()
     queueOpen = false
     nowPlayingOpen = false
     localStorage.removeItem('session')
@@ -80,6 +88,7 @@
         <a href="#/" aria-current={tab === 'albums' ? 'page' : undefined} onclick={showPage}>Albums</a>
         <a href="#/artists" aria-current={tab === 'artists' ? 'page' : undefined} onclick={showPage}>Artists</a>
         <a href="#/playlists" aria-current={tab === 'playlists' ? 'page' : undefined} onclick={showPage}>Playlists</a>
+        <a href="#/record" aria-current={route.view === 'record' ? 'page' : undefined} onclick={showPage}>Record</a>
       </div>
       <label class="search">
         <SearchIcon size={16} />
@@ -92,6 +101,8 @@
         <Tracks {server} kind={route.view} id={route.id} />
       {:else if route.view === 'search'}
         <Search {server} query={route.id} />
+      {:else if route.view === 'record'}
+        <Record />
       {:else if route.view === 'artist'}
         <Artist {server} id={route.id} />
       {:else}

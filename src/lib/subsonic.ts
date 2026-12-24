@@ -94,6 +94,12 @@ export function subsonic(session: SubsonicSession): Server {
       const result = (await call(session, 'search3', { query, artistCount: '12', albumCount: '24', songCount: '50' })).searchResult3
       return { artists: (result.artist ?? []).map(artist), albums: (result.album ?? []).map(album), tracks: (result.song ?? []).map(track) }
     },
+    async nowPlaying(song) {
+      await call(session, 'scrobble', { id: song.id, submission: 'false' })
+    },
+    async scrobble(song, startedAt) {
+      await call(session, 'scrobble', { id: song.id, time: String(startedAt), submission: 'true' })
+    },
     async signOut() {},
   }
 }

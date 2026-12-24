@@ -1,4 +1,5 @@
 import { untrack } from 'svelte'
+import { scrobbles, type reporter } from './plays'
 import type { Track } from './server'
 
 const audio = new Audio()
@@ -48,6 +49,7 @@ audio.onpause = () => {
 }
 audio.ontimeupdate = () => {
   player.time = audio.currentTime
+  hear()
   if (audio.duration) navigator.mediaSession?.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration) })
 }
 // A song converted while it streams has no known length, so the library's is shown instead.
@@ -55,7 +57,42 @@ audio.ondurationchange = () => (player.duration = Number.isFinite(audio.duration
 audio.onended = () => (player.repeat === 'one' ? load(player.index) : next())
 audio.onerror = () => (player.error = "This song couldn't be played.")
 
+let reports: ReturnType<typeof reporter> | undefined
+// The song being listened to. Time skipped over doesn't count as heard.
+let listening: { track: Track; startedAt: number; heard: number; position: number; scrobbled: boolean } | undefined
+
+export function reportTo(next: typeof reports) {
+  reports = next
+}
+
+function startListening() {
+  const track = player.queue[player.index]
+  if (listening || !track) return
+  listening = { track, startedAt: Date.now(), heard: 0, position: audio.currentTime, scrobbled: false }
+  reports?.started(track)
+}
+
+function hear() {
+  if (!listening) return
+  const step = audio.currentTime - listening.position
+  listening.position = audio.currentTime
+  if (step <= 0 || step > 2) return
+  listening.heard += step
+  if (listening.scrobbled || !scrobbles(listening.heard, listening.track.duration)) return
+  listening.scrobbled = true
+  reports?.scrobbled(listening.track, listening.startedAt)
+}
+
+function finishListening() {
+  if (listening) reports?.ended(listening.track, listening.startedAt, listening.heard)
+  listening = undefined
+}
+
+audio.onplaying = startListening
+window.addEventListener('pagehide', finishListening)
+
 function load(index: number) {
+  finishListening()
   player.index = index
   player.error = ''
   audio.src = player.queue[index].src
@@ -201,6 +238,7 @@ export function move(from: number, to: number) {
 }
 
 export function stop() {
+  finishListening()
   audio.pause()
   audio.removeAttribute('src')
   audio.load()

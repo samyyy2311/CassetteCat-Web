@@ -150,6 +150,14 @@ export function jellyfin(session: JellyfinSession): Server {
       ])
       return { artists: artists.Items.map(artist), albums, tracks: songs.Items.map(track) }
     },
+    // Jellyfin keeps showing a reported song until it hears the song stopped, so only finished plays are sent.
+    async nowPlaying() {},
+    async scrobble(song, startedAt) {
+      await getJson(`${session.url}/Users/${session.userId}/PlayedItems/${song.id}?${new URLSearchParams({ datePlayed: new Date(startedAt).toISOString() })}`, {
+        method: 'POST',
+        headers: { Authorization: authorization(session.deviceId, session.token) },
+      })
+    },
     async signOut() {
       await fetch(`${session.url}/Sessions/Logout`, { method: 'POST', headers: { Authorization: authorization(session.deviceId, session.token) } })
     },
