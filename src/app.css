@@ -59,3 +59,40 @@ button {
   color: var(--text-secondary);
   text-align: center;
 }
+
+a,
+button,
+label,
+input {
+  transition:
+    color 150ms,
+    background-color 150ms,
+    border-color 150ms,
+    opacity 150ms,
+    scale 100ms;
+}
+
+button:active:not(:disabled) {
+  scale: 0.97;
+}
+
+/* Each part of a page rises into place as it arrives, after loading too. */
+main > * {
+  animation: rise 220ms ease-out;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

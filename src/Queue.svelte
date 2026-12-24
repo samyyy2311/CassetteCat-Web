@@ -1,17 +1,22 @@
 <script lang="ts">
   import { X } from '@lucide/svelte'
+  import { flip } from 'svelte/animate'
+  import { fly, slide } from 'svelte/transition'
   import Cover from './Cover.svelte'
+  import { ms } from './lib/motion'
   import { jump, move, player, remove } from './lib/player.svelte'
 
   let dragged = $state(-1)
 </script>
 
-<aside aria-label="Queue">
+<aside aria-label="Queue" transition:fly={{ x: 32, duration: ms(220) }}>
   <h2>Queue</h2>
   <ol>
     {#each player.queue as track, index (track.id)}
       <li
         class:current={index === player.index}
+        animate:flip={{ duration: ms(220) }}
+        transition:slide={{ duration: ms(180) }}
         draggable="true"
         ondragstart={() => (dragged = index)}
         ondragover={(event) => event.preventDefault()}

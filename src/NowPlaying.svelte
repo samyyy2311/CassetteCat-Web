@@ -1,7 +1,9 @@
 <script lang="ts">
   import { ChevronDown } from '@lucide/svelte'
+  import { fly } from 'svelte/transition'
   import Cover from './Cover.svelte'
   import { lyricsFor } from './lib/lyrics'
+  import { ms } from './lib/motion'
   import { player, seek } from './lib/player.svelte'
   import type { Server } from './lib/server'
   import MixButton from './MixButton.svelte'
@@ -28,14 +30,14 @@
     const box = lines?.parentElement
     if (!line || !box) return
     // scrollIntoView would also scroll the whole view on a phone, taking the close button off the screen.
-    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    const behavior = ms(1) ? 'smooth' : 'auto'
     box.scrollTo({ top: line.offsetTop - box.offsetTop - (box.clientHeight - line.clientHeight) / 2, behavior })
   })
 </script>
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && onclose()} />
 
-<section class="now-playing" aria-label="Now Playing">
+<section class="now-playing" aria-label="Now Playing" transition:fly={{ y: 32, duration: ms(260) }}>
   <button class="close" aria-label="Close Now Playing" title="Close" onclick={onclose}><ChevronDown size={24} /></button>
   {#if track}
     <div class="song">
