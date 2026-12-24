@@ -25,6 +25,11 @@
     session = signedIn
   }
 
+  // On a phone the queue covers the page, so going somewhere closes it.
+  function showPage() {
+    if (matchMedia('(max-width: 800px)').matches) queueOpen = false
+  }
+
   function signOut() {
     // Signing out here stands even when the server can't be told.
     server?.signOut().catch(() => {})
@@ -37,16 +42,21 @@
   }
 </script>
 
-<svelte:window onhashchange={() => (hash = location.hash)} />
+<svelte:window
+  onhashchange={() => {
+    hash = location.hash
+    showPage()
+  }}
+/>
 
 {#if server}
   <div class="app" class:queue-open={queueOpen}>
     <nav>
-      <a class="brand" href="#/">CassetteCat</a>
+      <a class="brand" href="#/" onclick={showPage}>CassetteCat</a>
       <div class="tabs">
-        <a href="#/" aria-current={section === 'albums' ? 'page' : undefined}>Albums</a>
-        <a href="#/artists" aria-current={section === 'artists' ? 'page' : undefined}>Artists</a>
-        <a href="#/playlists" aria-current={section === 'playlists' ? 'page' : undefined}>Playlists</a>
+        <a href="#/" aria-current={section === 'albums' ? 'page' : undefined} onclick={showPage}>Albums</a>
+        <a href="#/artists" aria-current={section === 'artists' ? 'page' : undefined} onclick={showPage}>Artists</a>
+        <a href="#/playlists" aria-current={section === 'playlists' ? 'page' : undefined} onclick={showPage}>Playlists</a>
       </div>
       <button aria-label="Sign Out" title="Sign Out" onclick={signOut}><LogOut size={16} /><span>Sign Out</span></button>
     </nav>

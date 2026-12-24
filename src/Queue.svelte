@@ -15,7 +15,11 @@
         draggable="true"
         ondragstart={() => (dragged = index)}
         ondragover={(event) => event.preventDefault()}
-        ondrop={() => move(dragged, index)}
+        ondragend={() => (dragged = -1)}
+        ondrop={(event) => {
+          event.preventDefault()
+          if (dragged >= 0) move(dragged, index)
+        }}
       >
         <button class="play" onclick={() => jump(index)}>
           <span class="art"><Cover src={track.cover} /></span>
