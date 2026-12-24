@@ -32,6 +32,7 @@
       if (route.view === 'search') history.replaceState(null, '', target)
       else history.pushState(null, '', target)
       hash = location.hash
+      showPage()
     }, 250)
   }
 
@@ -41,6 +42,12 @@
   function signIn(signedIn: Session) {
     localStorage.setItem('session', JSON.stringify(signedIn))
     session = signedIn
+  }
+
+  // Going somewhere closes what covers the page: Now Playing, and on a phone the queue.
+  function showPage() {
+    nowPlayingOpen = false
+    if (matchMedia('(max-width: 800px)').matches) queueOpen = false
   }
 
   function signOut() {
@@ -59,18 +66,20 @@
 <svelte:window
   onhashchange={() => {
     hash = location.hash
-    nowPlayingOpen = false
+    clearTimeout(searchTimer)
+    searchText = route.view === 'search' ? route.id : ''
+    showPage()
   }}
 />
 
 {#if server}
   <div class="app" class:queue-open={queueOpen}>
     <nav>
-      <a class="brand" href="#/">CassetteCat</a>
+      <a class="brand" href="#/" onclick={showPage}>CassetteCat</a>
       <div class="tabs">
-        <a href="#/" aria-current={tab === 'albums' ? 'page' : undefined}>Albums</a>
-        <a href="#/artists" aria-current={tab === 'artists' ? 'page' : undefined}>Artists</a>
-        <a href="#/playlists" aria-current={tab === 'playlists' ? 'page' : undefined}>Playlists</a>
+        <a href="#/" aria-current={tab === 'albums' ? 'page' : undefined} onclick={showPage}>Albums</a>
+        <a href="#/artists" aria-current={tab === 'artists' ? 'page' : undefined} onclick={showPage}>Artists</a>
+        <a href="#/playlists" aria-current={tab === 'playlists' ? 'page' : undefined} onclick={showPage}>Playlists</a>
       </div>
       <label class="search">
         <SearchIcon size={16} />
@@ -78,7 +87,7 @@
       </label>
       <button aria-label="Sign Out" title="Sign Out" onclick={signOut}><LogOut size={16} /><span>Sign Out</span></button>
     </nav>
-    <main>
+    <main inert={nowPlayingOpen}>
       {#if route.view === 'album' || route.view === 'playlist'}
         <Tracks {server} kind={route.view} id={route.id} />
       {:else if route.view === 'search'}
@@ -117,38 +126,6 @@
   main,
   .app > :global(.now-playing) {
     grid-area: 2 / 1;
-  }
-
-  @media (max-width: 800px) {
-    nav {
-      gap: 16px;
-      padding: 12px 16px;
-    }
-
-    nav {
-      flex-wrap: wrap;
-    }
-
-    .brand,
-    nav button span {
-      display: none;
-    }
-
-    .search {
-      order: 1;
-      width: 100%;
-    }
-
-    .queue-open main,
-    .queue-open > :global(.now-playing) {
-      display: none;
-    }
-
-    .app > :global(aside) {
-      grid-column: 1 / -1;
-      width: auto;
-      border-left: 0;
-    }
   }
 
   nav {
@@ -223,5 +200,35 @@
 
   main {
     overflow-y: auto;
+  }
+
+  @media (max-width: 800px) {
+    nav {
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+    }
+
+    .brand,
+    nav button span {
+      display: none;
+    }
+
+    .search {
+      order: 1;
+      box-sizing: border-box;
+      width: 100%;
+    }
+
+    .queue-open main,
+    .queue-open > :global(.now-playing) {
+      display: none;
+    }
+
+    .app > :global(aside) {
+      grid-column: 1 / -1;
+      width: auto;
+      border-left: 0;
+    }
   }
 </style>
