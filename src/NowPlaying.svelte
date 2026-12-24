@@ -179,6 +179,10 @@
       overflow-y: auto;
     }
 
+    .song {
+      min-height: auto;
+    }
+
     .art {
       width: min(180px, 25vh);
       margin-bottom: 12px;
