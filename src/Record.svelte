@@ -36,14 +36,19 @@
 </script>
 
 <header>
-  <h1>Listening Record</h1>
-  <p>Kept in this browser only.</p>
+  <p>{plays.length} plays • Kept in this browser only</p>
 </header>
 
 {#if plays.length}
   <section class="totals">
-    <p><strong>{totals.plays}</strong>full plays</p>
-    <p><strong>{totals.minutes}</strong>minutes listened</p>
+    <div>
+      <p class="counter" aria-label="{totals.minutes} minutes">
+        {#each String(totals.minutes) as digit, index (index)}<span aria-hidden="true">{digit}</span>{/each}
+        <small aria-hidden="true">MIN</small>
+      </p>
+      <p>of listening</p>
+    </div>
+    <div class="stat"><strong>{totals.plays}</strong>full plays</div>
   </section>
 
   <div class="top">
@@ -71,7 +76,7 @@
         </li>
       {/each}
     </ol>
-    <button class="action" onclick={download}><Download size={16} />Export</button>
+    <button class="pill" onclick={download}><Download size={16} />Export</button>
   </section>
 {:else}
   <p class="status">Songs you play show up here.</p>
@@ -82,7 +87,7 @@
   {#if account}
     <p>Sending your plays as {account.user}.</p>
     <button
-      class="action"
+      class="pill"
       onclick={() => {
         disconnectListenBrainz()
         account = null
@@ -92,7 +97,7 @@
     <p>Paste your user token from <a href="https://listenbrainz.org/settings/" target="_blank" rel="noreferrer">your ListenBrainz settings</a> to send your plays there.</p>
     <form onsubmit={connect}>
       <input type="password" aria-label="ListenBrainz user token" placeholder="User token" autocomplete="off" bind:value={token} required />
-      <button class="action" disabled={busy}>{busy ? 'Connecting…' : 'Connect'}</button>
+      <button class="pill primary" disabled={busy}>{busy ? 'Connecting…' : 'Connect'}</button>
     </form>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   {/if}
@@ -110,10 +115,6 @@
     padding-bottom: 24px;
   }
 
-  h1 {
-    font-size: 28px;
-  }
-
   h2 {
     margin-bottom: 8px;
     font-size: 18px;
@@ -126,13 +127,47 @@
 
   .totals {
     display: flex;
-    gap: 48px;
+    flex-wrap: wrap;
+    gap: 32px 64px;
+    align-items: end;
   }
 
-  strong {
-    display: block;
+  .counter {
+    display: flex;
+    align-items: end;
+  }
+
+  .counter span {
+    padding: 6px 10px;
+    border: 1px solid var(--surface-elevated);
+    background: var(--surface-card);
     color: var(--text-primary);
     font: 600 32px var(--mono-font);
+  }
+
+  .counter span:first-of-type {
+    border-radius: 8px 0 0 8px;
+  }
+
+  .counter span:last-of-type {
+    border-radius: 0 8px 8px 0;
+  }
+
+  .counter small {
+    margin-left: 8px;
+    font: 600 14px var(--mono-font);
+  }
+
+  .stat {
+    padding-left: 24px;
+    border-left: 2px solid var(--surface-card-hover);
+    color: var(--text-secondary);
+  }
+
+  .stat strong {
+    display: block;
+    color: var(--text-primary);
+    font: 600 28px var(--display-font);
   }
 
   .top {
@@ -187,29 +222,14 @@
   input {
     flex: 1;
     min-width: 200px;
-    padding: 8px 12px;
-    border: 1px solid var(--surface-card-hover);
-    border-radius: 8px;
+    padding: 8px 16px;
+    border: 1px solid var(--surface-elevated);
+    border-radius: 999px;
     background: var(--surface-input);
   }
 
-  .action {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
+  section > .pill {
     margin-top: 12px;
-    padding: 8px 16px;
-    border: 1px solid var(--surface-card-hover);
-    border-radius: 8px;
-    font-weight: 600;
-  }
-
-  form .action {
-    margin-top: 0;
-  }
-
-  .action:hover:not(:disabled) {
-    border-color: var(--text-secondary);
   }
 
   .error {

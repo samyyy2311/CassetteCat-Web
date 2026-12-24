@@ -28,8 +28,8 @@
 <style>
   ul {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 24px 16px;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 28px 24px;
     margin: 0;
     padding: 24px;
     list-style: none;
@@ -45,13 +45,13 @@
   }
 
   .name {
-    margin-top: 6px;
-    font-size: 13px;
+    margin-top: 10px;
+    font: 15px var(--display-font);
   }
 
   .detail {
     color: var(--text-secondary);
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .name,
@@ -63,5 +63,13 @@
 
   a:hover .name {
     color: var(--accent-text);
+  }
+
+  @media (max-width: 800px) {
+    ul {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px 14px;
+      padding: 20px;
+    }
   }
 </style>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { LogOut, Search as SearchIcon } from '@lucide/svelte'
+  import { ChevronLeft, Clock, LogOut, Music, Search as SearchIcon } from '@lucide/svelte'
   import Artist from './Artist.svelte'
   import { reportTo, stop } from './lib/player.svelte'
   import { disconnectListenBrainz, reporter, sendUnsent } from './lib/plays'
@@ -7,7 +7,6 @@
   import Library from './Library.svelte'
   import NowPlaying from './NowPlaying.svelte'
   import Player from './Player.svelte'
-  import Queue from './Queue.svelte'
   import Record from './Record.svelte'
   import Search from './Search.svelte'
   import SignIn from './SignIn.svelte'
@@ -15,8 +14,7 @@
 
   let session = $state<Session | null>(JSON.parse(localStorage.getItem('session') ?? 'null'))
   let hash = $state(location.hash)
-  let queueOpen = $state(false)
-  let nowPlayingOpen = $state(false)
+  let nowPlaying = $state<'song' | 'lyrics' | 'queue' | null>(null)
 
   const server = $derived(session && connect(session))
   $effect(() => {
@@ -35,26 +33,24 @@
   function search() {
     clearTimeout(searchTimer)
     searchTimer = setTimeout(() => {
-      const target = `#/search/${encodeURIComponent(searchText)}`
-      if (route.view === 'search') history.replaceState(null, '', target)
-      else history.pushState(null, '', target)
+      history.replaceState(null, '', `#/search/${encodeURIComponent(searchText)}`)
       hash = location.hash
-      showPage()
     }, 250)
   }
 
   const section = $derived(({ artists: 'artists', artist: 'artists', playlists: 'playlists', playlist: 'playlists' } as const)[route.view] ?? 'albums')
-  const tab = $derived(route.view === 'search' || route.view === 'record' ? undefined : section)
+  const detail = $derived(['album', 'artist', 'playlist'].includes(route.view))
+  const page = $derived(route.view === 'search' || route.view === 'record' ? route.view : 'library')
+  const titles = { library: 'Library', search: 'Search', record: 'Listening Record' }
+
+  // A desktop has room for the lyrics beside the song; a phone starts on the cover.
+  function openNowPlaying(view?: 'lyrics' | 'queue') {
+    nowPlaying = view ?? (matchMedia('(max-width: 800px)').matches ? 'song' : 'lyrics')
+  }
 
   function signIn(signedIn: Session) {
     localStorage.setItem('session', JSON.stringify(signedIn))
     session = signedIn
-  }
-
-  // Going somewhere closes what covers the page: Now Playing, and on a phone the queue.
-  function showPage() {
-    nowPlayingOpen = false
-    if (matchMedia('(max-width: 800px)').matches) queueOpen = false
   }
 
   function signOut() {
@@ -62,8 +58,7 @@
     server?.signOut().catch(() => {})
     stop()
     disconnectListenBrainz()
-    queueOpen = false
-    nowPlayingOpen = false
+    nowPlaying = null
     localStorage.removeItem('session')
     session = null
     history.replaceState(null, '', location.pathname)
@@ -76,27 +71,60 @@
     hash = location.hash
     clearTimeout(searchTimer)
     searchText = route.view === 'search' ? route.id : ''
-    showPage()
+    nowPlaying = null
   }}
 />
 
+{#snippet link(href: string, label: string, Icon: typeof Music, current: boolean)}
+  <a {href} aria-current={current ? 'page' : undefined}>
+    <Icon size={22} />
+    <span>{label}</span>
+  </a>
+{/snippet}
+
 {#if server}
-  <div class="app" class:queue-open={queueOpen}>
-    <nav>
-      <a class="brand" href="#/" onclick={showPage}>CassetteCat</a>
-      <div class="tabs">
-        <a href="#/" aria-current={tab === 'albums' ? 'page' : undefined} onclick={showPage}>Albums</a>
-        <a href="#/artists" aria-current={tab === 'artists' ? 'page' : undefined} onclick={showPage}>Artists</a>
-        <a href="#/playlists" aria-current={tab === 'playlists' ? 'page' : undefined} onclick={showPage}>Playlists</a>
-        <a href="#/record" aria-current={route.view === 'record' ? 'page' : undefined} onclick={showPage}>Record</a>
-      </div>
-      <label class="search">
-        <SearchIcon size={16} />
-        <input type="search" placeholder="Search" aria-label="Search" bind:value={searchText} oninput={search} />
-      </label>
-      <button aria-label="Sign Out" title="Sign Out" onclick={signOut}><LogOut size={16} /><span>Sign Out</span></button>
+  <div class="app">
+    <nav aria-label="Main" inert={!!nowPlaying}>
+      <img src="/favicon.ico" alt="CassetteCat" width="40" height="40" />
+      {@render link('#/', 'Library', Music, page === 'library')}
+      {@render link('#/search/', 'Search', SearchIcon, page === 'search')}
+      {@render link('#/record', 'Record', Clock, page === 'record')}
+      <button aria-label="Sign Out" title="Sign Out" onclick={signOut}>
+        <LogOut size={22} />
+        <span>Sign Out</span>
+      </button>
     </nav>
-    <main inert={nowPlayingOpen}>
+
+    <header inert={!!nowPlaying}>
+      {#if detail}
+        <button class="round" aria-label="Back" title="Back" onclick={() => (history.length > 1 ? history.back() : (location.hash = '#/'))}>
+          <ChevronLeft size={22} />
+        </button>
+      {:else}
+        <h1>{titles[page]}</h1>
+        {#if page === 'library'}
+          <div class="tabs">
+            <a href="#/" aria-current={section === 'albums' ? 'page' : undefined}>Albums</a>
+            <a href="#/artists" aria-current={section === 'artists' ? 'page' : undefined}>Artists</a>
+            <a href="#/playlists" aria-current={section === 'playlists' ? 'page' : undefined}>Playlists</a>
+          </div>
+        {:else if page === 'search'}
+          <label class="search">
+            <SearchIcon size={16} />
+            <input
+              type="search"
+              placeholder="Songs, albums and artists"
+              aria-label="Search"
+              bind:value={searchText}
+              oninput={search}
+              {@attach (input) => input.focus()}
+            />
+          </label>
+        {/if}
+      {/if}
+    </header>
+
+    <main class:deep={detail} inert={!!nowPlaying}>
       {#if route.view === 'album' || route.view === 'playlist'}
         <Tracks {server} kind={route.view} id={route.id} />
       {:else if route.view === 'search'}
@@ -109,9 +137,9 @@
         <Library {server} {section} />
       {/if}
     </main>
-    {#if nowPlayingOpen}<NowPlaying {server} onclose={() => (nowPlayingOpen = false)} />{/if}
-    {#if queueOpen}<Queue />{/if}
-    <Player bind:queueOpen bind:nowPlayingOpen />
+
+    <Player inert={!!nowPlaying} onopen={openNowPlaying} />
+    {#if nowPlaying}<NowPlaying {server} bind:view={nowPlaying} onclose={() => (nowPlaying = null)} />{/if}
   </div>
 {:else}
   <SignIn onsignin={signIn} />
@@ -120,41 +148,95 @@
 <style>
   .app {
     display: grid;
-    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+    grid-template:
+      'nav header' auto
+      'nav main' minmax(0, 1fr)
+      'player player' auto
+      / 80px minmax(0, 1fr);
     height: 100dvh;
-  }
-
-  nav,
-  .app > :global(footer) {
-    grid-column: 1 / -1;
-  }
-
-  .app > :global(aside) {
-    width: 340px;
-  }
-
-  /* Now Playing covers the page in the same cell, so the page keeps its place and isn't loaded again on closing. */
-  main,
-  .app > :global(.now-playing) {
-    grid-area: 2 / 1;
   }
 
   nav {
     display: flex;
-    gap: 24px;
+    grid-area: nav;
+    flex-direction: column;
+    gap: 8px;
     align-items: center;
-    padding: 12px 24px;
+    padding: 16px 0;
+    border-right: 1px solid var(--surface-card);
+    background: var(--surface-sidebar);
+  }
+
+  nav img {
+    margin-bottom: 16px;
+  }
+
+  nav a,
+  nav button {
+    position: relative;
+    display: grid;
+    gap: 4px;
+    justify-items: center;
+    align-content: center;
+    width: 64px;
+    height: 56px;
+    border-radius: 12px;
+    color: var(--silver-dim);
+    font-size: 10px;
+  }
+
+  nav button {
+    margin-top: auto;
+  }
+
+  nav a:hover,
+  nav button:hover {
+    color: var(--text-primary);
+  }
+
+  nav a[aria-current] {
+    background: var(--surface-card-hover);
+    color: var(--accent-text);
+  }
+
+  nav a[aria-current]::before {
+    position: absolute;
+    top: 12px;
+    bottom: 12px;
+    left: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    content: '';
+  }
+
+  header {
+    display: flex;
+    grid-area: header;
+    flex-wrap: wrap;
+    gap: 12px 40px;
+    align-items: center;
+    min-height: 72px;
+    padding: 0 32px;
     border-bottom: 1px solid var(--surface-card);
+  }
+
+  header h1 {
+    font-size: 24px;
   }
 
   .tabs {
     display: flex;
-    flex: 1;
-    gap: 20px;
+    align-self: stretch;
+    gap: 28px;
   }
 
   .tabs a {
+    display: flex;
+    align-items: center;
+    border-bottom: 3px solid transparent;
     color: var(--text-secondary);
+    font: 15px var(--display-font);
   }
 
   .tabs a:hover,
@@ -163,18 +245,19 @@
   }
 
   .tabs a[aria-current] {
-    text-decoration: underline 2px var(--accent);
-    text-underline-offset: 8px;
+    border-bottom-color: var(--accent);
   }
 
   .search {
     display: flex;
+    flex: 1;
     gap: 8px;
     align-items: center;
-    width: 240px;
-    padding: 0 12px;
-    border: 1px solid var(--surface-card-hover);
-    border-radius: 8px;
+    max-width: 420px;
+    min-height: 40px;
+    padding: 0 16px;
+    border: 1px solid var(--surface-elevated);
+    border-radius: 999px;
     background: var(--surface-input);
     color: var(--silver-dim);
   }
@@ -186,60 +269,81 @@
   .search input {
     flex: 1;
     min-width: 0;
-    padding: 8px 0;
     border: 0;
     background: none;
     outline: none;
   }
 
-  .brand {
-    font-family: var(--display-font);
-    font-size: 18px;
-    font-weight: 600;
-  }
-
-  nav button {
-    display: inline-flex;
-    gap: 6px;
-    align-items: center;
-    color: var(--text-secondary);
-  }
-
-  nav button:hover {
-    color: var(--text-primary);
-  }
-
   main {
+    grid-area: main;
     overflow-y: auto;
   }
 
+  .deep {
+    background: var(--surface-deep);
+  }
+
+  .app > :global(footer) {
+    grid-area: player;
+  }
+
+  /* A phone gets the Android app's tabs along the bottom. */
   @media (max-width: 800px) {
-    nav {
-      gap: 16px;
-      flex-wrap: wrap;
-      padding: 12px 16px;
+    .app {
+      grid-template:
+        'header' auto
+        'main' minmax(0, 1fr)
+        'player' auto
+        'nav' auto
+        / minmax(0, 1fr);
     }
 
-    .brand,
-    nav button span {
+    nav {
+      flex-direction: row;
+      justify-content: space-around;
+      padding: 4px 0 8px;
+      border: 0;
+      background: var(--surface-dock);
+    }
+
+    nav img {
       display: none;
+    }
+
+    nav button {
+      margin: 0;
+    }
+
+    nav a[aria-current] {
+      background: none;
+    }
+
+    nav a[aria-current]::before {
+      display: none;
+    }
+
+    header {
+      gap: 0 24px;
+      padding: 12px 20px 0;
+    }
+
+    header h1,
+    .search {
+      width: 100%;
+      margin-bottom: 8px;
+    }
+
+    header > .round {
+      margin-bottom: 12px;
     }
 
     .search {
-      order: 1;
+      flex: none;
       box-sizing: border-box;
-      width: 100%;
     }
 
-    .queue-open main,
-    .queue-open > :global(.now-playing) {
-      display: none;
-    }
-
-    .app > :global(aside) {
-      grid-column: 1 / -1;
-      width: auto;
-      border-left: 0;
+    .tabs a {
+      padding: 8px 0;
     }
   }
 </style>

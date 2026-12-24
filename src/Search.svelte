@@ -22,7 +22,7 @@
 </script>
 
 {#if !query.trim()}
-  <p class="status">Search for songs, albums and artists.</p>
+  <p class="status">Type to search your server.</p>
 {:else if error}
   <p class="status">{error}</p>
 {:else if !result}

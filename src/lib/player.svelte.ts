@@ -158,6 +158,11 @@ export function continueWith(tracks: Track[]) {
   audio.play().catch(() => {})
 }
 
+export function shufflePlay(queue: Track[]) {
+  player.shuffle = true
+  play(queue, Math.floor(Math.random() * queue.length))
+}
+
 export function jump(index: number) {
   load(index)
 }

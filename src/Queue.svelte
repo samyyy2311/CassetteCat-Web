@@ -1,87 +1,91 @@
 <script lang="ts">
-  import { X } from '@lucide/svelte'
+  import { ArrowUp, X } from '@lucide/svelte'
   import { flip } from 'svelte/animate'
-  import { fly, slide } from 'svelte/transition'
+  import { slide } from 'svelte/transition'
   import Cover from './Cover.svelte'
   import { ms } from './lib/motion'
-  import { jump, move, player, remove } from './lib/player.svelte'
+  import { formatTime, jump, move, player, remove } from './lib/player.svelte'
 
   let dragged = $state(-1)
 </script>
 
-<aside aria-label="Queue" transition:fly={{ x: 32, duration: ms(220) }}>
-  <h2>Queue</h2>
-  <ol>
-    {#each player.queue as track, index (track.id)}
-      <li
-        class:current={index === player.index}
-        animate:flip={{ duration: ms(220) }}
-        transition:slide={{ duration: ms(180) }}
-        draggable="true"
-        ondragstart={() => (dragged = index)}
-        ondragover={(event) => event.preventDefault()}
-        ondragend={() => (dragged = -1)}
-        ondrop={(event) => {
-          event.preventDefault()
-          if (dragged >= 0) move(dragged, index)
-        }}
-      >
+<ol aria-label="Queue">
+  {#each player.queue as track, index (track.id)}
+    <li
+      class:current={index === player.index}
+      animate:flip={{ duration: ms(220) }}
+      transition:slide={{ duration: ms(180) }}
+      draggable="true"
+      ondragstart={() => (dragged = index)}
+      ondragover={(event) => event.preventDefault()}
+      ondragend={() => (dragged = -1)}
+      ondrop={(event) => {
+        event.preventDefault()
+        if (dragged >= 0) move(dragged, index)
+      }}
+    >
+      {#if index === player.index}<h2 class="eyebrow">Now Playing</h2>{/if}
+      {#if index === player.index + 1}<h2 class="eyebrow">Up Next</h2>{/if}
+      <div class="row">
         <button class="play" onclick={() => jump(index)}>
           <span class="art"><Cover src={track.cover} /></span>
           <span class="text">
             <span class="title">{track.title}</span>
-            <span class="artist">{track.artist}</span>
+            <span class="artist">{[track.artist, track.album].filter(Boolean).join(' • ')}</span>
           </span>
         </button>
-        {#if index !== player.index}
-          <button class="remove" aria-label="Remove {track.title}" title="Remove" onclick={() => remove(index)}><X size={16} /></button>
+        {#if index > player.index}
+          {#if index > player.index + 1}
+            <button class="round" aria-label="Move {track.title} up" title="Move Up" onclick={() => move(index, index - 1)}><ArrowUp size={16} /></button>
+          {/if}
+        {:else}
+          <span class="time">{formatTime(track.duration)}</span>
         {/if}
-      </li>
-    {/each}
-  </ol>
-</aside>
+        {#if index !== player.index}
+          <button class="round" aria-label="Remove {track.title}" title="Remove" onclick={() => remove(index)}><X size={16} /></button>
+        {/if}
+      </div>
+    </li>
+  {/each}
+</ol>
 
 <style>
-  aside {
-    overflow-y: auto;
-    padding: 16px 12px;
-    border-left: 1px solid var(--surface-card);
-  }
-
-  h2 {
-    margin: 0 8px 12px;
-    font-size: 18px;
-  }
-
   ol {
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
-  li {
-    display: flex;
-    align-items: center;
-    border-radius: 8px;
+  h2 {
+    margin: 16px 8px 8px;
   }
 
-  li:hover {
-    background: var(--surface-card-hover);
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding-right: 8px;
+    border-radius: 10px;
+  }
+
+  .row:hover,
+  .current .row {
+    background: var(--surface-card);
   }
 
   .play {
     display: flex;
     flex: 1;
-    gap: 10px;
+    gap: 12px;
     align-items: center;
     min-width: 0;
-    padding: 6px 8px;
+    padding: 8px;
     text-align: left;
   }
 
   .art {
     flex: none;
-    width: 36px;
+    width: 42px;
   }
 
   .text {
@@ -96,6 +100,10 @@
     text-overflow: ellipsis;
   }
 
+  .title {
+    font: 600 14px var(--display-font);
+  }
+
   .artist {
     color: var(--text-secondary);
     font-size: 12px;
@@ -105,16 +113,13 @@
     color: var(--accent-text);
   }
 
-  .remove {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    margin-right: 4px;
+  .time {
     color: var(--silver-dim);
+    font: 12px var(--mono-font);
   }
 
-  .remove:hover {
-    color: var(--text-primary);
+  .round {
+    width: 32px;
+    height: 32px;
   }
 </style>

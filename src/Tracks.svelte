@@ -1,21 +1,22 @@
 <script lang="ts">
-  import { Play } from '@lucide/svelte'
+  import { Play, Shuffle } from '@lucide/svelte'
   import Cover from './Cover.svelte'
-  import { play } from './lib/player.svelte'
+  import { play, shufflePlay } from './lib/player.svelte'
   import type { Server } from './lib/server'
   import MixButton from './MixButton.svelte'
   import TrackList from './TrackList.svelte'
 
   let { server, kind, id }: { server: Server; kind: 'album' | 'playlist'; id: string } = $props()
   const songs = (count: number) => `${count} ${count === 1 ? 'song' : 'songs'}`
+  const length = (tracks: { duration: number }[]) => `${Math.round(tracks.reduce((total, track) => total + track.duration, 0) / 60)} min`
 
   async function load() {
     if (kind === 'playlist') {
       const { playlist, tracks } = await server.playlist(id)
-      return { name: playlist.name, cover: playlist.cover, details: songs(tracks.length), tracks }
+      return { name: playlist.name, cover: playlist.cover, details: [songs(tracks.length), length(tracks)].join(' • '), tracks }
     }
     const { album, tracks } = await server.album(id)
-    const details = [album.year, songs(tracks.length)].filter(Boolean).join(' · ')
+    const details = [album.year, songs(tracks.length), length(tracks)].filter(Boolean).join(' • ')
     return { ...album, details, tracks }
   }
 </script>
@@ -26,16 +27,18 @@
   <header>
     <div class="art"><Cover src={page.cover} /></div>
     <div>
+      <p class="eyebrow">{kind}</p>
       <h1>{page.name}</h1>
       {#if 'artist' in page}
-        <p class="meta">
+        <p class="artist">
           {#if page.artistId}<a href="#/artist/{encodeURIComponent(page.artistId)}">{page.artist}</a>{:else}{page.artist}{/if}
         </p>
       {/if}
       <p class="meta">{page.details}</p>
       {#if page.tracks.length}
         <div class="actions">
-          <button class="play" onclick={() => play(page.tracks, 0)}><Play size={16} fill="currentColor" />Play</button>
+          <button class="pill primary" onclick={() => play(page.tracks, 0)}><Play size={16} />Play</button>
+          <button class="pill" onclick={() => shufflePlay(page.tracks)}><Shuffle size={16} />Shuffle</button>
           {#if kind === 'album'}<MixButton {server} {id} />{/if}
         </div>
       {/if}
@@ -51,48 +54,57 @@
   header {
     display: flex;
     flex-wrap: wrap;
-    gap: 24px;
+    gap: 40px;
     align-items: end;
-    padding: 24px;
+    padding: 32px;
+    border-bottom: 1px solid var(--surface-card);
   }
 
   .art {
-    width: 200px;
+    width: min(260px, 100%);
   }
 
   h1 {
-    font-size: 28px;
+    margin-top: 8px;
+    font-size: clamp(28px, 5vw, 44px);
+    line-height: 1.1;
+  }
+
+  .artist {
+    margin: 12px 0 0;
+    font: 600 18px var(--display-font);
+  }
+
+  .artist a:hover {
+    text-decoration: underline;
   }
 
   .meta {
-    margin: 4px 0 0;
+    margin: 6px 0 0;
     color: var(--text-secondary);
-  }
-
-  .meta a:hover {
-    color: var(--text-primary);
-    text-decoration: underline;
   }
 
   .actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 12px;
     align-items: center;
-    margin-top: 16px;
+    margin-top: 24px;
   }
 
-  .play {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    padding: 9px 18px;
-    border-radius: 8px;
-    background: var(--accent);
-    font-weight: 600;
+  header + :global(ol) {
+    padding-top: 16px;
   }
 
-  .play:hover {
-    background: var(--accent-hover);
+  @media (max-width: 800px) {
+    header {
+      gap: 20px;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    header > div:last-child {
+      width: 100%;
+    }
   }
 </style>

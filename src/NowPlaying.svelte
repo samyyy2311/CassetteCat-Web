@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ChevronDown } from '@lucide/svelte'
+  import { ChevronDown, ListMusic, Quote } from '@lucide/svelte'
   import { fly } from 'svelte/transition'
   import Cover from './Cover.svelte'
   import { lyricsFor } from './lib/lyrics'
@@ -7,144 +7,178 @@
   import { player, seek } from './lib/player.svelte'
   import type { Server } from './lib/server'
   import MixButton from './MixButton.svelte'
+  import Queue from './Queue.svelte'
+  import Seek from './Seek.svelte'
+  import Transport from './Transport.svelte'
+  import Volume from './Volume.svelte'
 
-  let { server, onclose }: { server: Server; onclose: () => void } = $props()
+  let { server, view = $bindable(), onclose }: { server: Server; view: 'song' | 'lyrics' | 'queue'; onclose: () => void } = $props()
 
   const track = $derived(player.queue[player.index])
-  const lyrics = $derived(track && lyricsFor(server, track))
+  const lyrics = $derived(track && view === 'lyrics' ? lyricsFor(server, track) : undefined)
   let lines = $state<HTMLOListElement>()
 
   function current(times: { time: number }[]) {
     return times.findLastIndex((line) => line.time <= player.time)
   }
 
-  let shown = -1
+  let shown: Element | undefined
 
   // Scrolls only when the sung line changes, so reading ahead isn't pulled back on every tick.
   $effect(() => {
     void player.time
-    const index = Number(lines?.dataset.current ?? -1)
-    if (index === shown) return
-    shown = index
-    const line = lines?.children[index] as HTMLElement | undefined
+    const line = lines?.children[Number(lines.dataset.current)] as HTMLElement | undefined
     const box = lines?.parentElement
-    if (!line || !box) return
-    // scrollIntoView would also scroll the whole view on a phone, taking the close button off the screen.
+    if (!line || !box || line === shown) return
+    shown = line
     const behavior = ms(1) ? 'smooth' : 'auto'
     box.scrollTo({ top: line.offsetTop - box.offsetTop - (box.clientHeight - line.clientHeight) / 2, behavior })
   })
+
+  const show = (next: 'lyrics' | 'queue') => (view = view === next ? 'song' : next)
 </script>
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && onclose()} />
 
-<section class="now-playing" aria-label="Now Playing" transition:fly={{ y: 32, duration: ms(260) }}>
-  <button class="close" aria-label="Close Now Playing" title="Close" onclick={onclose}><ChevronDown size={24} /></button>
+<section class="now-playing" class:with-panel={view !== 'song'} aria-label="Now Playing" transition:fly={{ y: 48, duration: ms(280) }}>
+  <header>
+    <button class="round" aria-label="Close Now Playing" title="Close" onclick={onclose} {@attach (button) => button.focus()}><ChevronDown size={22} /></button>
+    <span></span>
+    <button class="round" class:on={view === 'lyrics'} aria-label="Lyrics" aria-pressed={view === 'lyrics'} title="Lyrics" onclick={() => show('lyrics')}>
+      <Quote size={18} />
+    </button>
+    <button class="round" class:on={view === 'queue'} aria-label="Queue" aria-pressed={view === 'queue'} title="Queue" onclick={() => show('queue')}>
+      <ListMusic size={18} />
+    </button>
+  </header>
+
   {#if track}
     <div class="song">
       <div class="art"><Cover src={track.cover} /></div>
-      <h1>{track.title}</h1>
-      <p>{track.artist}</p>
-      <p class="album">{track.album}</p>
-      <div class="actions">
-        {#key track.id}
-          <MixButton {server} id={track.id} seed={track} />
-        {/key}
+      <div class="details">
+        <h1>{track.title}</h1>
+        <p>{[track.artist, track.album].filter(Boolean).join(' • ')}</p>
+        {#if player.error}<p class="error" role="alert">{player.error}</p>{/if}
+      </div>
+      <div class="controls">
+        <Seek />
+        <Transport large />
+        <div class="below">
+          <Volume />
+          {#key track.id}
+            <MixButton {server} id={track.id} seed={track} />
+          {/key}
+        </div>
       </div>
     </div>
-    <div class="lyrics">
-      {#await lyrics}
-        <p class="status">Looking for lyrics…</p>
-      {:then found}
-        {#if !found}
-          <p class="status">No lyrics found for this song.</p>
-        {:else if !found.lines.length}
-          <p class="status">This song is instrumental.</p>
-        {:else if found.synced}
-          {@const at = current(found.lines)}
-          <ol bind:this={lines} data-current={at}>
-            {#each found.lines as line, index (index)}
-              <li>
-                <button class:now={index === at} onclick={() => seek(line.time)}>{line.text || '♪'}</button>
-              </li>
-            {/each}
-          </ol>
-        {:else}
-          <div class="plain">{found.lines.map((line) => line.text).join('\n')}</div>
-        {/if}
-      {:catch error}
-        <p class="status">{error.message}</p>
-      {/await}
-    </div>
+
+    {#if view === 'queue'}
+      <div class="panel"><Queue /></div>
+    {:else if view === 'lyrics'}
+      <div class="panel">
+        {#await lyrics}
+          <p class="status">Looking for lyrics…</p>
+        {:then found}
+          {#if !found}
+            <p class="status">No lyrics found for this song.</p>
+          {:else if !found.lines.length}
+            <p class="status">This song is instrumental.</p>
+          {:else if found.synced}
+            {@const at = current(found.lines)}
+            <ol bind:this={lines} data-current={at}>
+              {#each found.lines as line, index (index)}
+                <li>
+                  <button class:now={index === at} onclick={() => seek(line.time)}>{line.text || '♪'}</button>
+                </li>
+              {/each}
+            </ol>
+          {:else}
+            <div class="plain">{found.lines.map((line) => line.text).join('\n')}</div>
+          {/if}
+        {:catch error}
+          <p class="status">{error.message}</p>
+        {/await}
+      </div>
+    {/if}
   {/if}
 </section>
 
 <style>
   .now-playing {
-    /* Shares the page's grid cell, and without its own layer the page's text would paint over it. */
-    position: relative;
+    position: fixed;
+    inset: 0;
+    z-index: 1;
     display: grid;
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr);
-    gap: 24px 48px;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    gap: 16px 64px;
     padding: 24px;
-    overflow: hidden;
-    background: #0b0a09;
+    background: var(--surface-deep);
   }
 
-  .close {
+  .with-panel {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+
+  header {
+    display: flex;
     grid-column: 1 / -1;
-    display: grid;
-    place-items: center;
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    color: var(--text-secondary);
+    gap: 12px;
   }
 
-  .close:hover {
-    color: var(--text-primary);
+  header span {
+    flex: 1;
   }
 
   .song {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    gap: 20px;
     justify-content: center;
-    gap: 4px;
-    min-height: 0;
-    text-align: center;
-  }
-
-  .art {
-    width: min(420px, 100%, 50vh);
-    margin-bottom: 20px;
-  }
-
-  h1 {
-    font-size: 28px;
-  }
-
-  p {
-    margin: 0;
-    color: var(--text-secondary);
-    font-size: 16px;
-  }
-
-  .album {
-    color: var(--silver-dim);
-    font-size: 14px;
-  }
-
-  .actions {
-    margin-top: 16px;
-  }
-
-  .lyrics {
+    justify-self: center;
+    width: min(440px, 100%);
     min-height: 0;
     overflow-y: auto;
   }
 
-  .lyrics .status {
-    padding: 0;
+  .art {
+    width: min(100%, 44vh);
+    align-self: center;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--text-secondary);
+    font-size: 15px;
+  }
+
+  .error {
+    color: var(--danger);
+  }
+
+  .controls {
+    display: grid;
+    gap: 16px;
+  }
+
+  .below {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .panel {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .panel .status {
+    padding: 48px 0;
   }
 
   ol {
@@ -154,12 +188,11 @@
   }
 
   ol button {
-    width: auto;
-    height: auto;
     padding: 6px 0;
     color: var(--silver-dim);
-    font: 600 22px/1.3 var(--display-font);
+    font: 600 24px/1.3 var(--display-font);
     text-align: left;
+    transition: color 300ms;
   }
 
   ol button:hover,
@@ -174,28 +207,32 @@
     white-space: pre-line;
   }
 
-  @media (max-width: 720px) {
+  /* On a phone lyrics and the queue take the cover's place, and the controls stay at the bottom. */
+  @media (max-width: 800px) {
     .now-playing {
-      grid-template: auto auto minmax(14rem, 1fr) / minmax(0, 1fr);
-      gap: 16px;
-      overflow-y: auto;
+      padding: 16px 20px;
     }
 
-    .song {
-      min-height: auto;
+    .with-panel {
+      grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
     }
 
-    .art {
-      width: min(180px, 25vh);
-      margin-bottom: 12px;
+    .with-panel .panel {
+      grid-row: 2;
     }
 
-    h1 {
-      font-size: 22px;
+    .with-panel .song {
+      grid-row: 3;
+      overflow: visible;
+    }
+
+    .with-panel .art,
+    .with-panel .below {
+      display: none;
     }
 
     ol {
-      padding: 40px 0;
+      padding: 40% 0;
     }
   }
 </style>

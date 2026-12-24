@@ -81,10 +81,14 @@
     text-align: right;
   }
 
+  .title {
+    font: 600 15px var(--display-font);
+  }
+
   .artist {
     display: block;
     color: var(--text-secondary);
-    font-size: 12px;
+    font: 12px var(--body-font);
   }
 
   .current .title,

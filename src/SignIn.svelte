@@ -47,6 +47,7 @@
 </script>
 
 <form onsubmit={submit}>
+  <img src="/favicon.ico" alt="" width="56" height="56" />
   <h1>CassetteCat</h1>
   <p class="intro">Play the music on your own server.</p>
 
@@ -66,12 +67,12 @@
     <div class="code" role="status">
       <span>{code}</span>
       <p>In another Jellyfin app signed in to your account, open Quick Connect and enter this code.</p>
-      <button type="button" class="secondary" onclick={() => cancelQuickConnect?.abort()}>Cancel</button>
+      <button type="button" class="pill" onclick={() => cancelQuickConnect?.abort()}>Cancel</button>
     </div>
   {:else}
-    <button class="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign In'}</button>
+    <button class="pill primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign In'}</button>
     {#if kind === 'jellyfin'}
-      <button type="button" class="secondary" disabled={busy} onclick={startQuickConnect}>Use Quick Connect</button>
+      <button type="button" class="pill" disabled={busy} onclick={startQuickConnect}>Use Quick Connect</button>
     {/if}
   {/if}
   <p class="note">Your server address and sign-in stay in this browser.</p>
@@ -115,8 +116,8 @@
 
   fieldset label {
     padding: 10px;
-    border: 1px solid var(--surface-card-hover);
-    border-radius: 8px;
+    border: 1px solid var(--surface-elevated);
+    border-radius: 999px;
     background: var(--surface-card);
     text-align: center;
     cursor: pointer;
@@ -142,9 +143,9 @@
   }
 
   input {
-    padding: 10px 12px;
-    border: 1px solid var(--surface-card-hover);
-    border-radius: 8px;
+    padding: 10px 16px;
+    border: 1px solid var(--surface-elevated);
+    border-radius: 999px;
     background: var(--surface-input);
   }
 
@@ -155,33 +156,6 @@
   .error {
     margin: 0;
     color: var(--danger);
-  }
-
-  .submit {
-    padding: 11px;
-    border-radius: 8px;
-    background: var(--accent);
-    font-weight: 600;
-  }
-
-  .submit:hover:not(:disabled) {
-    background: var(--accent-hover);
-  }
-
-  .submit:disabled,
-  .secondary:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
-
-  .secondary {
-    padding: 10px;
-    border: 1px solid var(--surface-card-hover);
-    border-radius: 8px;
-  }
-
-  .secondary:hover:not(:disabled) {
-    border-color: var(--text-secondary);
   }
 
   .code {

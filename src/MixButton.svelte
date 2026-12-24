@@ -25,31 +25,10 @@
   }
 </script>
 
-<button class="mix" disabled={busy} onclick={start}><AudioLines size={16} />{busy ? 'Starting…' : 'Instant Mix'}</button>
+<button class="pill" disabled={busy} onclick={start}><AudioLines size={16} />{busy ? 'Starting…' : 'Instant Mix'}</button>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
 <style>
-  .mix {
-    display: inline-flex;
-    gap: 8px;
-    align-items: center;
-    width: auto;
-    height: auto;
-    padding: 8px 16px;
-    border: 1px solid var(--surface-card-hover);
-    border-radius: 8px;
-    font-weight: 600;
-  }
-
-  .mix:hover:not(:disabled) {
-    border-color: var(--text-secondary);
-  }
-
-  .mix:disabled {
-    cursor: default;
-    opacity: 0.6;
-  }
-
   .error {
     margin: 8px 0 0;
     color: var(--danger);

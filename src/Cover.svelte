@@ -22,7 +22,7 @@
     place-items: center;
     aspect-ratio: 1;
     overflow: hidden;
-    border-radius: 8px;
+    border-radius: 12px;
     background: var(--surface-card);
   }
 

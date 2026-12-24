@@ -13,6 +13,7 @@
   <header>
     <div class="art"><Cover src={artist.cover} round /></div>
     <div>
+      <p class="eyebrow">Artist</p>
       <h1>{artist.name}</h1>
       <p>{albums.length} {albums.length === 1 ? 'album' : 'albums'}</p>
       <div class="actions"><MixButton {server} {id} /></div>
@@ -37,14 +38,15 @@
   }
 
   h1 {
-    font-size: 28px;
+    margin-top: 8px;
+    font-size: clamp(28px, 5vw, 44px);
   }
 
   .actions {
     margin-top: 16px;
   }
 
-  p {
+  p:not(.eyebrow) {
     margin: 4px 0 0;
     color: var(--text-secondary);
   }
