@@ -1,5 +1,5 @@
 import { md5 } from 'js-md5'
-import { getJson, unique, type Album, type Lyrics, type Artist, type Playlist, type Server, type Track } from './server'
+import { getJson, randomHex, unique, type Album, type Lyrics, type Artist, type Playlist, type Server, type Track } from './server'
 
 export type SubsonicSession = { kind: 'subsonic'; url: string; user: string; salt: string; token: string }
 
@@ -18,11 +18,11 @@ function endpoint(session: SubsonicSession, name: string, params: Record<string,
 async function call(session: SubsonicSession, name: string, params?: Record<string, string>) {
   const body = (await getJson(endpoint(session, name, params)))['subsonic-response']
   if (body?.status === 'ok') return body
-  throw new Error(body?.error?.message ?? "That address doesn't answer like a Subsonic server.")
+  throw Object.assign(new Error(body?.error?.message ?? "That address doesn't answer like a Subsonic server."), { code: body?.error?.code })
 }
 
 export async function subsonicSignIn(url: string, user: string, password: string): Promise<SubsonicSession> {
-  const salt = Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  const salt = randomHex(6)
   // Only the salted hash is kept, so the password itself is never stored or sent.
   const session: SubsonicSession = { kind: 'subsonic', url, user, salt, token: md5(password + salt) }
   await call(session, 'ping')
@@ -83,12 +83,17 @@ export function subsonic(session: SubsonicSession): Server {
     async mix(id) {
       return ((await call(session, 'getSimilarSongs', { id, count: '50' })).similarSongs?.song ?? []).map(track)
     },
-    // Servers without the OpenSubsonic lyrics call answer with an error, which counts as no lyrics.
+    // A server without the OpenSubsonic lyrics call says so, which counts as no lyrics. Other failures are passed on.
     async lyrics(song) {
-      const found: { synced?: boolean; line?: { start?: number; value: string }[] }[] =
-        (await call(session, 'getLyricsBySongId', { id: song.id }).catch(() => undefined))?.lyricsList?.structuredLyrics ?? []
+      const reply = await call(session, 'getLyricsBySongId', { id: song.id }).catch((failure) => {
+        if (![404, 410, 501].includes(failure.status) && ![0, 30, 70].includes(failure.code)) throw failure
+      })
+      const found: { synced?: boolean; offset?: number; line?: { start?: number; value: string }[] }[] = reply?.lyricsList?.structuredLyrics ?? []
       const best = found.find((lyrics) => lyrics.synced) ?? found[0]
-      if (best?.line?.length) return { synced: !!best.synced, lines: best.line.map((line) => ({ time: (line.start ?? 0) / 1000, text: line.value })) } satisfies Lyrics
+      if (!best?.line?.length) return
+      // A positive offset means the words come sooner.
+      const lines = best.line.map((line) => ({ time: ((line.start ?? 0) - (best.offset ?? 0)) / 1000, text: line.value }))
+      return { synced: !!best.synced, lines } satisfies Lyrics
     },
     async search(query) {
       const result = (await call(session, 'search3', { query, artistCount: '12', albumCount: '24', songCount: '50' })).searchResult3

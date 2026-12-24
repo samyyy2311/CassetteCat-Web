@@ -1,5 +1,6 @@
 <script lang="ts">
   import { AudioLines } from '@lucide/svelte'
+  import { onDestroy } from 'svelte'
   import { continueWith, play } from './lib/player.svelte'
   import type { Server, Track } from './lib/server'
 
@@ -8,11 +9,16 @@
   let busy = $state(false)
   let error = $state('')
 
+  // A mix that arrives after this button has gone (another song, another page, signed out) is dropped.
+  let gone = false
+  onDestroy(() => (gone = true))
+
   async function start() {
     busy = true
     error = ''
     try {
       const found = await server.mix(id)
+      if (gone) return
       const tracks = seed ? [seed, ...found.filter((track) => track.id !== seed.id)] : found
       if (tracks.length === (seed ? 1 : 0)) error = 'Your server found no similar songs.'
       else if (seed) continueWith(tracks)

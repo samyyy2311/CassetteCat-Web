@@ -28,11 +28,4 @@
   input {
     width: 100px;
   }
-
-  /* Phones set the volume with their own buttons. */
-  @media (max-width: 800px) {
-    .volume {
-      display: none;
-    }
-  }
 </style>

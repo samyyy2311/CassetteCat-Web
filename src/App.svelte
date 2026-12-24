@@ -4,6 +4,7 @@
   import { reportTo, stop } from './lib/player.svelte'
   import { disconnectListenBrainz, reporter, sendUnsent } from './lib/plays'
   import { connect, type Session } from './lib/session'
+  import { load, store } from './lib/storage'
   import Library from './Library.svelte'
   import NowPlaying from './NowPlaying.svelte'
   import Player from './Player.svelte'
@@ -12,7 +13,7 @@
   import SignIn from './SignIn.svelte'
   import Tracks from './Tracks.svelte'
 
-  let session = $state<Session | null>(JSON.parse(localStorage.getItem('session') ?? 'null'))
+  let session = $state<Session | null>(load('session', null))
   let hash = $state(location.hash)
   let nowPlaying = $state<'song' | 'lyrics' | 'queue' | null>(null)
 
@@ -22,11 +23,20 @@
     if (server) sendUnsent()
   })
 
+  // A hand-typed address can hold a stray %, which is then taken as it is.
+  function decode(text: string) {
+    try {
+      return decodeURIComponent(text)
+    } catch {
+      return text
+    }
+  }
+
   const route = $derived.by(() => {
     const [, view = '', id = ''] = hash.match(/^#\/(\w*)\/?(.*)$/) ?? []
-    return { view, id: decodeURIComponent(id) }
+    return { view, id: decode(id) }
   })
-  let searchText = $state(decodeURIComponent(location.hash.match(/^#\/search\/(.*)$/)?.[1] ?? ''))
+  let searchText = $state(decode(location.hash.match(/^#\/search\/(.*)$/)?.[1] ?? ''))
   let searchTimer: ReturnType<typeof setTimeout>
 
   // The address follows the search box after a pause in typing, replacing itself so Back leaves the search in one step.
@@ -49,7 +59,7 @@
   }
 
   function signIn(signedIn: Session) {
-    localStorage.setItem('session', JSON.stringify(signedIn))
+    store('session', signedIn)
     session = signedIn
   }
 
@@ -59,7 +69,7 @@
     stop()
     disconnectListenBrainz()
     nowPlaying = null
-    localStorage.removeItem('session')
+    store('session', null)
     session = null
     history.replaceState(null, '', location.pathname)
     hash = ''

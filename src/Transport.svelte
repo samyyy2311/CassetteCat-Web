@@ -77,4 +77,21 @@
       height: 72px;
     }
   }
+
+  @media (max-width: 340px) {
+    .large .round {
+      width: 44px;
+      height: 44px;
+    }
+
+    .large .skip {
+      width: 48px;
+      height: 48px;
+    }
+
+    .large .toggle {
+      width: 64px;
+      height: 64px;
+    }
+  }
 </style>

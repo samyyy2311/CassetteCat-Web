@@ -7,6 +7,7 @@
 
   let result = $state<Awaited<ReturnType<Server['search']>>>()
   let error = $state('')
+  let answered = $state('')
 
   // The last results stay on screen until the next ones arrive, and an answer to an older query is ignored.
   $effect(() => {
@@ -14,7 +15,7 @@
     error = ''
     if (query.trim())
       server.search(query.trim()).then(
-        (found) => current && (result = found),
+        (found) => current && ((result = found), (answered = query.trim())),
         (failure) => current && (error = failure.message),
       )
     return () => (current = false)
@@ -25,7 +26,7 @@
   <p class="status">Type to search your server.</p>
 {:else if error}
   <p class="status">{error}</p>
-{:else if !result}
+{:else if !result || (answered !== query.trim() && !result.tracks.length && !result.albums.length && !result.artists.length)}
   <p class="status">Searching…</p>
 {:else if !result.tracks.length && !result.albums.length && !result.artists.length}
   <p class="status">Nothing matches “{query.trim()}”.</p>

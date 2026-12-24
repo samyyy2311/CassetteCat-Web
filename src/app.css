@@ -89,7 +89,7 @@ button:disabled {
 }
 
 /* An icon on its own. */
-.round {
+button.round {
   display: grid;
   flex: none;
   place-items: center;

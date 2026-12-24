@@ -1,5 +1,6 @@
 import { version } from '../../package.json'
 import type { Server, Track } from './server'
+import { load, store } from './storage'
 
 // One play in the Listening Record: when it started, and how much of the song was heard.
 export type Play = { at: number; title: string; artist: string; album: string; ms: number; counted: boolean }
@@ -13,12 +14,14 @@ type Listen = {
 export const scrobbles = (heard: number, duration: number) => duration > 30 && heard >= Math.min(duration / 2, 240)
 export const fullPlay = (heard: number, duration: number) => heard >= (duration > 0 ? duration * 0.9 : 30)
 
-const read = <T>(key: string, fallback: T): T => JSON.parse(localStorage.getItem(key) ?? 'null') ?? fallback
-const write = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
+const list = <T>(key: string): T[] => {
+  const value = load<unknown>(key, [])
+  return Array.isArray(value) ? value : []
+}
 
-export const record = () => read<Play[]>('record', [])
+export const record = () => list<Play>('record')
 
-export const listenBrainz = () => read<{ token: string; user: string } | null>('listenbrainz', null)
+export const listenBrainz = () => load<{ token: string; user: string } | null>('listenbrainz', null)
 
 const api = (path: string, token: string, init?: RequestInit) =>
   fetch(`https://api.listenbrainz.org/1/${path}`, { ...init, headers: { Authorization: `Token ${token}`, 'Content-Type': 'application/json' } })
@@ -28,12 +31,12 @@ export async function connectListenBrainz(token: string) {
   const result: { valid?: boolean; user_name?: string } | undefined = await response?.json().catch(() => undefined)
   if (!result) throw new Error("Couldn't reach ListenBrainz.")
   if (!result.valid) throw new Error("ListenBrainz didn't accept that token.")
-  write('listenbrainz', { token, user: result.user_name })
+  if (!store('listenbrainz', { token, user: result.user_name })) throw new Error("This browser wouldn't save the token.")
 }
 
 export function disconnectListenBrainz() {
-  localStorage.removeItem('listenbrainz')
-  localStorage.removeItem('unsent')
+  store('listenbrainz', null)
+  store('unsent', null)
 }
 
 function listen(track: Track, at?: number): Listen {
@@ -51,20 +54,30 @@ function listen(track: Track, at?: number): Listen {
 const submit = (token: string, type: string, payload: Listen[]) =>
   api('submit-listens', token, { method: 'POST', body: JSON.stringify({ listen_type: type, payload }) })
 
+async function drain() {
+  const account = listenBrainz()
+  if (!account) return
+  for (let batch = list<Listen>('unsent').slice(0, 100); batch.length; batch = list<Listen>('unsent').slice(0, 100)) {
+    const response = await submit(account.token, 'import', batch)
+    // A 400 is a play it will never take, which would otherwise hold back every one after it.
+    if (!response.ok && response.status !== 400) return
+    // Disconnected or changed account meanwhile: what waits now isn't this sender's to remove.
+    if (listenBrainz()?.token !== account.token) return
+    const sent = new Set(batch.map((item) => JSON.stringify(item)))
+    if (!store('unsent', list<Listen>('unsent').filter((item) => !sent.has(JSON.stringify(item))))) return
+  }
+}
+
 let sending = false
 
 // Plays wait here until ListenBrainz has taken them, so none are lost while it can't be reached.
 export async function sendUnsent() {
-  const account = listenBrainz()
-  if (!account || sending) return
+  if (sending) return
   sending = true
   try {
-    for (let batch = read<Listen[]>('unsent', []).slice(0, 100); batch.length; batch = read<Listen[]>('unsent', []).slice(0, 100)) {
-      const response = await submit(account.token, 'import', batch)
-      // A 400 is a play it will never take, which would otherwise hold back every one after it.
-      if (!response.ok && response.status !== 400) return
-      write('unsent', read<Listen[]>('unsent', []).slice(batch.length))
-    }
+    // One tab sends at a time. A page served over plain http has no locks and sends on its own.
+    if (navigator.locks) await navigator.locks.request('unsent', drain)
+    else await drain()
   } catch {
     // Still unreachable: they're tried again with the next play.
   } finally {
@@ -87,14 +100,15 @@ export function reporter(server: Server) {
     scrobbled(track: Track, at: number) {
       server.scrobble(track, at).catch(ignore)
       if (!forListenBrainz(track)) return
-      write('unsent', [...read<Listen[]>('unsent', []), listen(track, at)])
+      store('unsent', [...list<Listen>('unsent'), listen(track, at)])
       sendUnsent()
     },
     ended(track: Track, at: number, heard: number) {
       if (heard < 1) return
       const { title, artist, album, duration } = track
       // ponytail: localStorage holds some tens of thousands of plays; move to IndexedDB if a record outgrows it.
-      write('record', [...record(), { at, title, artist, album, ms: Math.round(heard * 1000), counted: fullPlay(heard, duration) }])
+      store('record', [...record(), { at, title, artist, album, ms: Math.round(heard * 1000), counted: fullPlay(heard, duration) }])
+      window.dispatchEvent(new Event('record'))
     },
   }
 }

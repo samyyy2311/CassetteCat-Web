@@ -12,6 +12,10 @@ test('reads timed lines in order, including lines sung more than once', () => {
   ])
 })
 
+test('keeps brackets that are part of the words', () => {
+  expect(parseLrc('[00:01]I said [stay]').lines).toEqual([{ time: 1, text: 'I said [stay]' }])
+})
+
 test('keeps plain lyrics as they are, blank lines included', () => {
   expect(parseLrc('One\r\n\r\nTwo\n')).toEqual({
     synced: false,

@@ -1,5 +1,5 @@
 import { version } from '../../package.json'
-import { getJson, unique, type Album, type Artist, type Playlist, type Server, type Track } from './server'
+import { getJson, randomHex, unique, type Album, type Artist, type Playlist, type Server, type Track } from './server'
 
 export type JellyfinSession = { kind: 'jellyfin'; url: string; userId: string; token: string; deviceId: string }
 
@@ -18,14 +18,19 @@ type JellyfinItem = {
   ImageTags?: { Primary?: string }
 }
 
+// What Jellyfin may send as it is, as `container|codec`: playing a container doesn't mean playing everything in it.
 const formats: Record<string, string> = {
   mp3: 'audio/mpeg',
   aac: 'audio/aac',
-  m4a: 'audio/mp4',
+  'm4a|aac': 'audio/mp4; codecs="mp4a.40.2"',
+  'm4a|alac': 'audio/mp4; codecs="alac"',
+  'm4a|flac': 'audio/mp4; codecs="flac"',
   flac: 'audio/flac',
-  ogg: 'audio/ogg',
-  opus: 'audio/ogg; codecs=opus',
-  webm: 'audio/webm',
+  'ogg|vorbis': 'audio/ogg; codecs="vorbis"',
+  'ogg|opus': 'audio/ogg; codecs="opus"',
+  opus: 'audio/ogg; codecs="opus"',
+  'webm|vorbis': 'audio/webm; codecs="vorbis"',
+  'webm|opus': 'audio/webm; codecs="opus"',
   wav: 'audio/wav',
 }
 const probe = document.createElement('audio')
@@ -37,7 +42,7 @@ function authorization(deviceId: string, token?: string) {
 }
 
 export async function jellyfinSignIn(url: string, user: string, password: string): Promise<JellyfinSession> {
-  const deviceId = crypto.randomUUID()
+  const deviceId = randomHex(16)
   const result = await getJson(`${url}/Users/AuthenticateByName`, {
     method: 'POST',
     headers: { Authorization: authorization(deviceId), 'Content-Type': 'application/json' },
@@ -48,7 +53,7 @@ export async function jellyfinSignIn(url: string, user: string, password: string
 
 export async function jellyfinQuickConnect(url: string, onCode: (code: string) => void, signal: AbortSignal): Promise<JellyfinSession> {
   if (!(await getJson(`${url}/QuickConnect/Enabled`, { signal }))) throw new Error('Quick Connect is turned off on this server.')
-  const deviceId = crypto.randomUUID()
+  const deviceId = randomHex(16)
   const headers = { Authorization: authorization(deviceId), 'Content-Type': 'application/json' }
   const { Code, Secret } = await getJson(`${url}/QuickConnect/Initiate`, { method: 'POST', headers, signal })
   onCode(Code)
@@ -138,7 +143,10 @@ export function jellyfin(session: JellyfinSession): Server {
     },
     // A song without lyrics answers 404.
     async lyrics(song) {
-      const result: { Lyrics?: { Text: string; Start?: number }[] } | undefined = await get(`/Audio/${song.id}/Lyrics`).catch(() => undefined)
+      const result: { Lyrics?: { Text: string; Start?: number }[] } | undefined = await get(`/Audio/${song.id}/Lyrics`).catch((failure) => {
+        if (failure.status !== 404) throw failure
+        return undefined
+      })
       const lines = result?.Lyrics ?? []
       if (lines.length) return { synced: lines.some((line) => line.Start !== undefined), lines: lines.map((line) => ({ time: (line.Start ?? 0) / 1e7, text: line.Text })) }
     },

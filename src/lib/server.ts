@@ -32,9 +32,12 @@ export async function getJson(url: string, init?: RequestInit) {
     throw new Error("Couldn't reach the server. Check the address and that the server is running.")
   }
   if (response.status === 401) throw new Error('Wrong username or password.')
-  if (!response.ok) throw new Error(`The server couldn't answer (error ${response.status}).`)
+  if (!response.ok) throw Object.assign(new Error(`The server couldn't answer (error ${response.status}).`), { status: response.status })
   return response.json()
 }
+
+// Unlike randomUUID, this also works on a page served over plain http.
+export const randomHex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 // The queue holds each song once, so a song a playlist repeats is listed once.
 export function unique(tracks: Track[]) {

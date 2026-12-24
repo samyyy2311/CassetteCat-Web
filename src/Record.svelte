@@ -2,9 +2,16 @@
   import { Download } from '@lucide/svelte'
   import { connectListenBrainz, disconnectListenBrainz, exportRecord, listenBrainz, record, sendUnsent, summary } from './lib/plays'
 
-  const plays = record()
-  const totals = summary(plays)
-  const recent = plays.slice(-50).reverse()
+  let plays = $state.raw(record())
+  const totals = $derived(summary(plays))
+  const recent = $derived(plays.slice(-50).reverse())
+
+  // A song finishing while this page is open adds to what it shows.
+  $effect(() => {
+    const update = () => (plays = record())
+    window.addEventListener('record', update)
+    return () => window.removeEventListener('record', update)
+  })
   const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
   let account = $state(listenBrainz())
@@ -36,7 +43,7 @@
 </script>
 
 <header>
-  <p>{plays.length} plays • Kept in this browser only</p>
+  <p>{plays.length} {plays.length === 1 ? 'play' : 'plays'} • Kept in this browser only</p>
 </header>
 
 {#if plays.length}

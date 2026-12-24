@@ -5,7 +5,7 @@ type LrclibResult = { syncedLyrics?: string; plainLyrics?: string; instrumental?
 
 export function parseLrc(text: string): Lyrics {
   const timed = text.split(/\r?\n/).flatMap((row) => {
-    const words = row.replace(/\[[^\]]*\]/g, '').trim()
+    const words = row.replace(/\[\d+:\d+(?:\.\d+)?\]/g, '').trim()
     return [...row.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)].map(([, minutes, seconds]) => ({ time: Number(minutes) * 60 + Number(seconds), text: words }))
   })
   if (timed.length) return { synced: true, lines: timed.sort((a, b) => a.time - b.time) }
@@ -52,7 +52,6 @@ export function lyricsFor(server: Server, track: Track) {
   if (!lyrics) {
     lyrics = server
       .lyrics(track)
-      .catch(() => undefined)
       .then((own) => (own?.lines.length ? own : lrclib(track)))
     lyrics.catch(() => found.delete(track.src))
     found.set(track.src, lyrics)

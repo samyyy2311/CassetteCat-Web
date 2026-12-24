@@ -1,6 +1,7 @@
 import { untrack } from 'svelte'
 import { scrobbles, type reporter } from './plays'
 import type { Track } from './server'
+import { load as read, store } from './storage'
 
 const audio = new Audio()
 
@@ -13,26 +14,28 @@ export const player = $state({
   error: '',
   shuffle: false,
   repeat: 'off' as 'off' | 'all' | 'one',
-  volume: Number(localStorage.getItem('volume') ?? 1),
+  volume: Math.min(Math.max(Number(read('volume', 1)) || 0, 0), 1),
 })
 
 // The order before shuffling, which the songs still to come return to when shuffle is turned off.
 let original: Track[] = []
 
 // Where you left off: the queue and position come back on the next visit, paused.
-const saved = JSON.parse(localStorage.getItem('place') ?? 'null')
-if (saved?.queue.length) {
-  Object.assign(player, { queue: saved.queue, index: saved.index, time: saved.time, shuffle: saved.shuffle, repeat: saved.repeat })
-  original = saved.original
+const saved = read<any>('place', null)
+if (Array.isArray(saved?.queue) && saved.queue[saved.index]?.src) {
+  const time = Number(saved.time) || 0
+  const repeat = saved.repeat === 'all' || saved.repeat === 'one' ? saved.repeat : 'off'
+  Object.assign(player, { queue: saved.queue, index: saved.index, time, shuffle: !!saved.shuffle, repeat })
+  original = Array.isArray(saved.original) ? saved.original : saved.queue
   // The fragment starts only this load at the saved position, so it can't carry over to another song.
-  audio.src = `${player.queue[player.index].src}#t=${saved.time}`
+  audio.src = `${player.queue[player.index].src}#t=${time}`
 }
 
 function save() {
   if (!player.queue.length) return
   const { queue, index, shuffle, repeat } = player
   const time = untrack(() => player.time)
-  localStorage.setItem('place', JSON.stringify({ queue, index, time, shuffle, repeat, original }))
+  store('place', { queue, index, time, shuffle, repeat, original })
 }
 
 $effect.root(() => {
@@ -54,7 +57,14 @@ audio.ontimeupdate = () => {
 }
 // A song converted while it streams has no known length, so the library's is shown instead.
 audio.ondurationchange = () => (player.duration = Number.isFinite(audio.duration) ? audio.duration : 0)
-audio.onended = () => (player.repeat === 'one' ? load(player.index) : next())
+audio.onended = () => {
+  // The last song of a queue loads nothing after it, so its listen is closed here.
+  finishListening()
+  if (player.repeat === 'one') load(player.index)
+  else next()
+}
+// A jump isn't listening, however short.
+audio.onseeking = () => listening && (listening.position = audio.currentTime)
 audio.onerror = () => (player.error = "This song couldn't be played.")
 
 let reports: ReturnType<typeof reporter> | undefined
@@ -188,7 +198,7 @@ export function seek(time: number) {
 
 export function setVolume(volume: number) {
   player.volume = audio.volume = volume
-  localStorage.setItem('volume', String(volume))
+  store('volume', volume)
 }
 
 export function cycleRepeat() {
@@ -248,7 +258,7 @@ export function stop() {
   audio.removeAttribute('src')
   audio.load()
   original = []
-  localStorage.removeItem('place')
+  store('place', null)
   Object.assign(player, { queue: [], index: -1, time: 0, duration: 0, error: '' })
 }
 
