@@ -47,14 +47,15 @@ const found = new Map<string, Promise<Lyrics | undefined>>()
 
 // Lyrics saved on the server come first, then the public LRCLIB library. A failed lookup isn't kept, so it's tried again.
 export function lyricsFor(server: Server, track: Track) {
-  let lyrics = found.get(track.id)
+  // The stream address tells apart two servers that use the same song ids.
+  let lyrics = found.get(track.src)
   if (!lyrics) {
     lyrics = server
       .lyrics(track)
       .catch(() => undefined)
       .then((own) => (own?.lines.length ? own : lrclib(track)))
-    lyrics.catch(() => found.delete(track.id))
-    found.set(track.id, lyrics)
+    lyrics.catch(() => found.delete(track.src))
+    found.set(track.src, lyrics)
   }
   return lyrics
 }
