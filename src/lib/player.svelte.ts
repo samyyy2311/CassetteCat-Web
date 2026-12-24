@@ -20,7 +20,8 @@ let original: Track[] = []
 audio.volume = player.volume
 audio.onplay = audio.onpause = () => (player.paused = audio.paused)
 audio.ontimeupdate = () => (player.time = audio.currentTime)
-audio.ondurationchange = () => (player.duration = audio.duration || 0)
+// A song converted while it streams has no known length, so the library's is shown instead.
+audio.ondurationchange = () => (player.duration = Number.isFinite(audio.duration) ? audio.duration : 0)
 audio.onended = () => (player.repeat === 'one' ? load(player.index) : next())
 audio.onerror = () => (player.error = "This song couldn't be played.")
 
