@@ -15,6 +15,7 @@
 
   let session = $state<Session | null>(load('session', null))
   let hash = $state(location.hash)
+  let unkept = $state(false)
   let nowPlaying = $state<'song' | 'lyrics' | 'queue' | null>(null)
 
   const server = $derived(session && connect(session))
@@ -59,7 +60,7 @@
   }
 
   function signIn(signedIn: Session) {
-    store('session', signedIn)
+    unkept = !store('session', signedIn)
     session = signedIn
   }
 
@@ -135,6 +136,9 @@
     </header>
 
     <main class:deep={detail} inert={!!nowPlaying}>
+      {#if unkept}
+        <p class="status" role="alert">This browser wouldn't save your sign-in, so it lasts until you close this page.</p>
+      {/if}
       {#if route.view === 'album' || route.view === 'playlist'}
         <Tracks {server} kind={route.view} id={route.id} />
       {:else if route.view === 'search'}

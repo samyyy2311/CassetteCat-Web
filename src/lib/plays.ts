@@ -31,7 +31,9 @@ export async function connectListenBrainz(token: string) {
   const result: { valid?: boolean; user_name?: string } | undefined = await response?.json().catch(() => undefined)
   if (!result) throw new Error("Couldn't reach ListenBrainz.")
   if (!result.valid) throw new Error("ListenBrainz didn't accept that token.")
-  if (!store('listenbrainz', { token, user: result.user_name })) throw new Error("This browser wouldn't save the token.")
+  if (store('listenbrainz', { token, user: result.user_name })) return
+  store('listenbrainz', null)
+  throw new Error("This browser wouldn't save the token.")
 }
 
 export function disconnectListenBrainz() {

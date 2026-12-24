@@ -103,6 +103,8 @@ window.addEventListener('pagehide', finishListening)
 
 function load(index: number) {
   finishListening()
+  // Saved along with the new song, which must not take over the last one's position.
+  player.time = 0
   player.index = index
   player.error = ''
   audio.src = player.queue[index].src

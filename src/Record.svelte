@@ -1,14 +1,16 @@
 <script lang="ts">
   import { Download } from '@lucide/svelte'
+  import { unsaved } from './lib/storage'
   import { connectListenBrainz, disconnectListenBrainz, exportRecord, listenBrainz, record, sendUnsent, summary } from './lib/plays'
 
   let plays = $state.raw(record())
+  let full = $state(unsaved('record'))
   const totals = $derived(summary(plays))
   const recent = $derived(plays.slice(-50).reverse())
 
   // A song finishing while this page is open adds to what it shows.
   $effect(() => {
-    const update = () => (plays = record())
+    const update = () => ((plays = record()), (full = unsaved('record')))
     window.addEventListener('record', update)
     return () => window.removeEventListener('record', update)
   })
@@ -44,6 +46,7 @@
 
 <header>
   <p>{plays.length} {plays.length === 1 ? 'play' : 'plays'} • Kept in this browser only</p>
+  {#if full}<p class="error" role="alert">This browser isn't saving new plays. Export them before you close this page.</p>{/if}
 </header>
 
 {#if plays.length}
