@@ -23,8 +23,8 @@ const saved = JSON.parse(localStorage.getItem('place') ?? 'null')
 if (saved?.queue.length) {
   Object.assign(player, { queue: saved.queue, index: saved.index, time: saved.time, shuffle: saved.shuffle, repeat: saved.repeat })
   original = saved.original
-  audio.src = player.queue[player.index].src
-  audio.addEventListener('loadedmetadata', () => (audio.currentTime = saved.time), { once: true })
+  // The fragment starts only this load at the saved position, so it can't carry over to another song.
+  audio.src = `${player.queue[player.index].src}#t=${saved.time}`
 }
 
 function save() {
@@ -50,7 +50,8 @@ audio.ontimeupdate = () => {
   player.time = audio.currentTime
   if (audio.duration) navigator.mediaSession?.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration) })
 }
-audio.ondurationchange = () => (player.duration = audio.duration || 0)
+// A song converted while it streams has no known length, so the library's is shown instead.
+audio.ondurationchange = () => (player.duration = Number.isFinite(audio.duration) ? audio.duration : 0)
 audio.onended = () => (player.repeat === 'one' ? load(player.index) : next())
 audio.onerror = () => (player.error = "This song couldn't be played.")
 
