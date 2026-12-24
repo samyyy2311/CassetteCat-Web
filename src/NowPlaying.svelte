@@ -23,7 +23,12 @@
     const index = Number(lines?.dataset.current ?? -1)
     if (index === shown) return
     shown = index
-    if (index >= 0) lines?.children[index]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const line = lines?.children[index] as HTMLElement | undefined
+    const box = lines?.parentElement
+    if (!line || !box) return
+    // scrollIntoView would also scroll the whole view on a phone, taking the close button off the screen.
+    const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    box.scrollTo({ top: line.offsetTop - box.offsetTop - (box.clientHeight - line.clientHeight) / 2, behavior })
   })
 </script>
 
@@ -159,18 +164,22 @@
 
   @media (max-width: 720px) {
     .now-playing {
-      grid-template: auto auto auto / minmax(0, 1fr);
+      grid-template: auto auto minmax(14rem, 1fr) / minmax(0, 1fr);
+      gap: 16px;
       overflow-y: auto;
     }
 
-    .song,
-    .lyrics {
-      min-height: auto;
-      overflow: visible;
+    .art {
+      width: min(180px, 25vh);
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 22px;
     }
 
     ol {
-      padding: 0;
+      padding: 40px 0;
     }
   }
 </style>
