@@ -11,6 +11,7 @@
   import Player from './Player.svelte'
   import Record from './Record.svelte'
   import Search from './Search.svelte'
+  import SidePanel from './SidePanel.svelte'
   import Songs from './Songs.svelte'
   import SignIn from './SignIn.svelte'
   import Tracks from './Tracks.svelte'
@@ -18,6 +19,8 @@
   let session = $state<Session | null>(load('session', null))
   let hash = $state(location.hash)
   let unkept = $state(false)
+  // Lyrics or the queue beside the page, on a window wide enough for both.
+  let side = $state<'lyrics' | 'queue'>()
   let nowPlaying = $state<'song' | 'lyrics' | 'queue' | null>(null)
 
   const server = $derived(session && connect(session))
@@ -58,6 +61,10 @@
 
   // A desktop has room for the lyrics beside the song; a phone starts on the cover.
   function openNowPlaying(view?: 'lyrics' | 'queue') {
+    if (view && matchMedia('(min-width: 1100px)').matches) {
+      side = side === view ? undefined : view
+      return
+    }
     nowPlaying = view ?? (matchMedia('(max-width: 800px)').matches ? 'song' : 'lyrics')
   }
 
@@ -89,6 +96,7 @@
     stop()
     disconnectListenBrainz()
     nowPlaying = null
+    side = undefined
     store('session', null)
     session = null
     history.replaceState(null, '', location.pathname)
@@ -181,7 +189,8 @@
       {/if}
     </main>
 
-    <Player {server} inert={!!nowPlaying} onopen={openNowPlaying} />
+    {#if side && !nowPlaying}<SidePanel {server} view={side} onclose={() => (side = undefined)} />{/if}
+    <Player {server} {side} inert={!!nowPlaying} onopen={openNowPlaying} />
     {#if nowPlaying}<NowPlaying {server} bind:view={nowPlaying} onclose={() => (nowPlaying = null)} />{/if}
   </div>
 {:else}
@@ -192,10 +201,10 @@
   .app {
     display: grid;
     grid-template:
-      'nav header' auto
-      'nav main' minmax(0, 1fr)
-      'player player' auto
-      / 80px minmax(0, 1fr);
+      'nav header side' auto
+      'nav main side' minmax(0, 1fr)
+      'player player player' auto
+      / 80px minmax(0, 1fr) auto;
     height: 100dvh;
   }
 
@@ -324,6 +333,10 @@
 
   .deep {
     background: var(--surface-deep);
+  }
+
+  .app > :global(aside) {
+    grid-area: side;
   }
 
   .app > :global(footer) {

@@ -46,10 +46,25 @@
   $effect(() => () => cancelQuickConnect?.abort())
 </script>
 
-<form onsubmit={submit}>
-  <img src="/favicon.ico" alt="" width="56" height="56" />
+<div class="front">
+<section class="about">
+  <img src="/icon.png" alt="" width="72" height="72" />
   <h1>CassetteCat</h1>
-  <p class="intro">Play the music on your own server.</p>
+  <p class="lead">Play the music on your own server, right in your browser.</p>
+  <ul>
+    <li>Works with Subsonic, OpenSubsonic and Jellyfin servers.</li>
+    <li>Albums, playlists, favorites, synced lyrics and a record of what you play.</li>
+    <li>Nothing to sign up for. Your sign-in stays in this browser.</li>
+  </ul>
+  <p class="links">
+    <a href="https://github.com/samyyy2311/CassetteCat" target="_blank" rel="noreferrer">Android app</a>
+    <a href="https://github.com/samyyy2311/CassetteCat-Desktop" target="_blank" rel="noreferrer">Desktop app</a>
+    <a href="https://github.com/samyyy2311/CassetteCat-Web" target="_blank" rel="noreferrer">Source code</a>
+  </p>
+</section>
+
+<form onsubmit={submit}>
+  <h2>Sign in to your server</h2>
 
   <fieldset>
     <legend>Server</legend>
@@ -75,25 +90,75 @@
       <button type="button" class="pill" disabled={busy} onclick={startQuickConnect}>Use Quick Connect</button>
     {/if}
   {/if}
-  <p class="note">Your server address and sign-in stay in this browser.</p>
+  <p class="note">When your server has no lyrics for a song, its title, artist, album and length are sent to LRCLIB to find them.</p>
 </form>
+</div>
 
 <style>
-  form {
+  .front {
     display: grid;
-    gap: 16px;
-    width: min(360px, 100% - 48px);
-    margin: 12vh auto;
+    grid-template-columns: minmax(0, 440px) minmax(0, 360px);
+    gap: 48px 96px;
+    align-content: center;
+    justify-content: center;
+    min-height: 100dvh;
+    padding: 32px 24px;
+    box-sizing: border-box;
+  }
+
+  .about {
+    align-self: center;
   }
 
   h1 {
-    font-size: 28px;
+    margin-top: 16px;
+    font-size: clamp(36px, 6vw, 52px);
   }
 
-  .intro,
+  .lead {
+    margin: 12px 0 0;
+    font: 600 22px/1.3 var(--display-font);
+  }
+
+  ul {
+    margin: 24px 0 0;
+    padding-left: 18px;
+    color: var(--text-secondary);
+    line-height: 2;
+  }
+
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    margin: 24px 0 0;
+  }
+
+  .links a {
+    color: var(--accent-text);
+    text-decoration: underline;
+  }
+
+  form {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+    align-self: center;
+  }
+
+  h2 {
+    font-size: 20px;
+  }
+
   .note {
     margin: 0;
     color: var(--text-secondary);
+  }
+
+  @media (max-width: 860px) {
+    .front {
+      grid-template-columns: minmax(0, 400px);
+    }
   }
 
   .note {

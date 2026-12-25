@@ -4,10 +4,10 @@
   import AddToPlaylist from './AddToPlaylist.svelte'
   import Cover from './Cover.svelte'
   import Heart from './Heart.svelte'
-  import { lyricsFor } from './lib/lyrics'
   import { ms } from './lib/motion'
-  import { player, seek } from './lib/player.svelte'
+  import { player } from './lib/player.svelte'
   import type { Server } from './lib/server'
+  import Lyrics from './Lyrics.svelte'
   import MixButton from './MixButton.svelte'
   import Queue from './Queue.svelte'
   import Seek from './Seek.svelte'
@@ -17,26 +17,7 @@
   let { server, view = $bindable(), onclose }: { server: Server; view: 'song' | 'lyrics' | 'queue'; onclose: () => void } = $props()
 
   const track = $derived(player.queue[player.index])
-  const lyrics = $derived(track && view === 'lyrics' ? lyricsFor(server, track) : undefined)
-  let lines = $state<HTMLOListElement>()
   let adding = $state(false)
-
-  function current(times: { time: number }[]) {
-    return times.findLastIndex((line) => line.time <= player.time)
-  }
-
-  let shown: Element | undefined
-
-  // Scrolls only when the sung line changes, so reading ahead isn't pulled back on every tick.
-  $effect(() => {
-    void player.time
-    const line = lines?.children[Number(lines.dataset.current)] as HTMLElement | undefined
-    const box = lines?.parentElement
-    if (!line || !box || line === shown) return
-    shown = line
-    const behavior = ms(1) ? 'smooth' : 'auto'
-    box.scrollTo({ top: line.offsetTop - box.offsetTop - (box.clientHeight - line.clientHeight) / 2, behavior })
-  })
 
   const show = (next: 'lyrics' | 'queue') => (view = view === next ? 'song' : next)
 </script>
@@ -85,28 +66,7 @@
       <div class="panel"><Queue /></div>
     {:else if view === 'lyrics'}
       <div class="panel">
-        {#await lyrics}
-          <p class="status">Looking for lyrics…</p>
-        {:then found}
-          {#if !found}
-            <p class="status">No lyrics found for this song.</p>
-          {:else if !found.lines.length}
-            <p class="status">This song is instrumental.</p>
-          {:else if found.synced}
-            {@const at = current(found.lines)}
-            <ol bind:this={lines} data-current={at}>
-              {#each found.lines as line, index (index)}
-                <li>
-                  <button class:now={index === at} onclick={() => seek(line.time)}>{line.text || '♪'}</button>
-                </li>
-              {/each}
-            </ol>
-          {:else}
-            <div class="plain">{found.lines.map((line) => line.text).join('\n')}</div>
-          {/if}
-        {:catch error}
-          <p class="status">{error.message}</p>
-        {/await}
+        {#key track.src}<Lyrics {server} {track} />{/key}
       </div>
     {/if}
   {/if}
@@ -186,34 +146,8 @@
     overflow-y: auto;
   }
 
-  .panel .status {
+  .panel :global(.status) {
     padding: 48px 0;
-  }
-
-  ol {
-    margin: 0;
-    padding: 30vh 0;
-    list-style: none;
-  }
-
-  ol button {
-    padding: 6px 0;
-    color: var(--silver-dim);
-    font: 600 24px/1.3 var(--display-font);
-    text-align: left;
-    transition: color 300ms;
-  }
-
-  ol button:hover,
-  ol button.now {
-    color: var(--text-primary);
-  }
-
-  .plain {
-    color: var(--text-secondary);
-    font-size: 16px;
-    line-height: 1.7;
-    white-space: pre-line;
   }
 
   /* On a phone lyrics and the queue take the cover's place, and the controls stay at the bottom. */
@@ -238,10 +172,6 @@
     .with-panel .art,
     .with-panel .below {
       display: none;
-    }
-
-    ol {
-      padding: 40% 0;
     }
   }
 </style>

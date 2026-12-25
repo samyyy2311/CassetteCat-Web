@@ -8,7 +8,7 @@
   import Transport from './Transport.svelte'
   import Volume from './Volume.svelte'
 
-  let { server, inert, onopen }: { server: Server; inert: boolean; onopen: (view?: 'lyrics' | 'queue') => void } = $props()
+  let { server, side, inert, onopen }: { server: Server; side?: 'lyrics' | 'queue'; inert: boolean; onopen: (view?: 'lyrics' | 'queue') => void } = $props()
 
   const track = $derived(player.queue[player.index])
   const progress = $derived((player.time / (player.duration || track?.duration || 1)) * 100)
@@ -34,8 +34,8 @@
 
     <div class="extras">
       <div class="group">
-        <button aria-label="Lyrics" title="Lyrics" onclick={() => onopen('lyrics')}><Quote size={18} /></button>
-        <button aria-label="Queue" title="Queue" onclick={() => onopen('queue')}><ListMusic size={18} /></button>
+        <button aria-label="Lyrics" aria-pressed={side === 'lyrics'} title="Lyrics" onclick={() => onopen('lyrics')}><Quote size={18} /></button>
+        <button aria-label="Queue" aria-pressed={side === 'queue'} title="Queue" onclick={() => onopen('queue')}><ListMusic size={18} /></button>
       </div>
       <Volume />
     </div>
@@ -137,6 +137,10 @@
 
   .group button:hover {
     color: var(--text-primary);
+  }
+
+  .group button[aria-pressed='true'] {
+    color: var(--accent-text);
   }
 
   .mini {
