@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { Play, Shuffle } from '@lucide/svelte'
+  import { Play, Shuffle, Trash2 } from '@lucide/svelte'
+  import { SvelteSet } from 'svelte/reactivity'
   import Cover from './Cover.svelte'
   import { play, shufflePlay } from './lib/player.svelte'
-  import type { Server } from './lib/server'
+  import type { Server, Track } from './lib/server'
   import MixButton from './MixButton.svelte'
   import TrackList from './TrackList.svelte'
 
@@ -13,17 +14,44 @@
   async function load() {
     if (kind === 'playlist') {
       const { playlist, tracks } = await server.playlist(id)
-      return { name: playlist.name, cover: playlist.cover, details: [songs(tracks.length), length(tracks)].join(' • '), tracks }
+      return { name: playlist.name, cover: playlist.cover, year: undefined, tracks }
     }
     const { album, tracks } = await server.album(id)
-    const details = [album.year, songs(tracks.length), length(tracks)].filter(Boolean).join(' • ')
-    return { ...album, details, tracks }
+    return { ...album, tracks }
+  }
+
+  // Songs taken out of a playlist while it's open, so the page doesn't have to load again.
+  const removed = new SvelteSet<string>()
+  let error = $state('')
+
+  async function change(action: () => Promise<void>) {
+    error = ''
+    try {
+      await action()
+    } catch (failure) {
+      error = (failure as Error).message
+    }
+  }
+
+  const remove = (track: Track) =>
+    change(async () => {
+      await server.removeFromPlaylist(id, track.id)
+      removed.add(`${id}/${track.id}`)
+    })
+
+  function removePlaylist(name: string) {
+    if (!confirm(`Delete the playlist “${name}” from your server? This can't be undone.`)) return
+    change(async () => {
+      await server.deletePlaylist(id)
+      location.replace('#/playlists')
+    })
   }
 </script>
 
 {#await load()}
   <p class="status">Loading the {kind}…</p>
 {:then page}
+  {@const tracks = page.tracks.filter((track) => !removed.has(`${id}/${track.id}`))}
   <header>
     <div class="art"><Cover src={page.cover} /></div>
     <div>
@@ -34,20 +62,24 @@
           {#if page.artistId}<a href="#/artist/{encodeURIComponent(page.artistId)}">{page.artist}</a>{:else}{page.artist}{/if}
         </p>
       {/if}
-      <p class="meta">{page.details}</p>
-      {#if page.tracks.length}
-        <div class="actions">
-          <button class="pill primary" onclick={() => play(page.tracks, 0)}><Play size={16} />Play</button>
-          <button class="pill" onclick={() => shufflePlay(page.tracks)}><Shuffle size={16} />Shuffle</button>
+      <p class="meta">{[page.year, songs(tracks.length), length(tracks)].filter(Boolean).join(' • ')}</p>
+      <div class="actions">
+        {#if tracks.length}
+          <button class="pill primary" onclick={() => play(tracks, 0)}><Play size={16} />Play</button>
+          <button class="pill" onclick={() => shufflePlay(tracks)}><Shuffle size={16} />Shuffle</button>
           {#if kind === 'album'}<MixButton {server} {id} />{/if}
-        </div>
-      {/if}
+        {/if}
+        {#if kind === 'playlist'}
+          <button class="pill" onclick={() => removePlaylist(page.name)}><Trash2 size={16} />Delete</button>
+        {/if}
+      </div>
+      {#if error}<p class="error" role="alert">{error}</p>{/if}
     </div>
   </header>
 
-  <TrackList {server} tracks={page.tracks} albumArtist={'artist' in page ? page.artist : undefined} />
-{:catch error}
-  <p class="status">{error.message}</p>
+  <TrackList {server} {tracks} albumArtist={'artist' in page ? page.artist : undefined} onremove={kind === 'playlist' ? remove : undefined} />
+{:catch failure}
+  <p class="status">{failure.message}</p>
 {/await}
 
 <style>
@@ -90,6 +122,11 @@
     gap: 12px;
     align-items: center;
     margin-top: 24px;
+  }
+
+  .error {
+    margin: 12px 0 0;
+    color: var(--danger);
   }
 
   header + :global(ol) {

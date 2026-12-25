@@ -84,6 +84,15 @@ export function subsonic(session: SubsonicSession): Server {
     async addToPlaylist(playlistId, songIdToAdd) {
       await call(session, 'updatePlaylist', { playlistId, songIdToAdd })
     },
+    async removeFromPlaylist(playlistId, trackId) {
+      const entries: SubsonicSong[] = (await call(session, 'getPlaylist', { id: playlistId })).playlist.entry ?? []
+      // Removed from the end, so the places still to go don't shift.
+      for (let index = entries.length - 1; index >= 0; index--)
+        if (entries[index].id === trackId) await call(session, 'updatePlaylist', { playlistId, songIndexToRemove: String(index) })
+    },
+    async deletePlaylist(id) {
+      await call(session, 'deletePlaylist', { id })
+    },
     async album(id) {
       const item = (await call(session, 'getAlbum', { id })).album
       return { album: album(item), tracks: (item.song ?? []).map(track) }

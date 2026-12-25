@@ -25,7 +25,7 @@ CassetteCat Web is in early development. It can:
 - sign in to a Subsonic, OpenSubsonic or Jellyfin server, including with Jellyfin Quick Connect;
 - show recently added albums and shuffle your library from Home;
 - browse albums, artists, songs and playlists, and search as you type;
-- keep favorites on your server, and add songs to new or existing playlists;
+- keep favorites on your server, and create playlists, add and remove songs, and delete a playlist;
 - play with a queue, shuffle, repeat, keyboard, media key and lock screen controls, and pick up where you left off;
 - show synced lyrics and start an Instant Mix;
 - send what you play to your server and to ListenBrainz, and keep a Listening Record in your browser, with a monthly Rewind, that you can export;

@@ -17,6 +17,8 @@ type JellyfinItem = {
   ChildCount?: number
   ImageTags?: { Primary?: string }
   UserData?: { IsFavorite?: boolean }
+  // Which entry of a playlist a song is.
+  PlaylistItemId?: string
 }
 
 // What Jellyfin may send as it is, as `container|codec`: playing a container doesn't mean playing everything in it.
@@ -144,6 +146,14 @@ export function jellyfin(session: JellyfinSession): Server {
     },
     async addToPlaylist(playlistId, id) {
       await send('POST', `/Playlists/${playlistId}/Items?${new URLSearchParams({ ids: id, userId: session.userId })}`)
+    },
+    async removeFromPlaylist(playlistId, trackId) {
+      const songs: JellyfinItem[] = (await get(`/Playlists/${playlistId}/Items`, { userId: session.userId })).Items
+      const entryIds = songs.filter((song) => song.Id === trackId).map((song) => song.PlaylistItemId)
+      await send('DELETE', `/Playlists/${playlistId}/Items?${new URLSearchParams({ entryIds: entryIds.join(',') })}`)
+    },
+    async deletePlaylist(id) {
+      await send('DELETE', `/Items/${id}`)
     },
     async album(id) {
       const [item, songs] = await Promise.all([

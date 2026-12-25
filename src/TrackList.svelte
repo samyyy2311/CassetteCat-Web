@@ -1,11 +1,12 @@
 <script lang="ts">
-  import { ListEnd, ListPlus, ListStart } from '@lucide/svelte'
+  import { ListEnd, ListMinus, ListPlus, ListStart } from '@lucide/svelte'
   import AddToPlaylist from './AddToPlaylist.svelte'
   import Heart from './Heart.svelte'
   import { addToQueue, formatTime, play, playNext, player } from './lib/player.svelte'
   import type { Server, Track } from './lib/server'
 
-  let { server, tracks, albumArtist }: { server: Server; tracks: Track[]; albumArtist?: string } = $props()
+  let { server, tracks, albumArtist, onremove }: { server: Server; tracks: Track[]; albumArtist?: string; onremove?: (track: Track) => void } =
+    $props()
 
   let adding = $state.raw<Track>()
 
@@ -25,6 +26,11 @@
       </button>
       <Heart {server} {track} class="action" />
       <button class="action" aria-label="Add {track.title} to a playlist" title="Add to Playlist" onclick={() => (adding = track)}><ListPlus size={18} /></button>
+      {#if onremove}
+        <button class="action" aria-label="Remove {track.title} from the playlist" title="Remove from Playlist" onclick={() => onremove(track)}>
+          <ListMinus size={18} />
+        </button>
+      {/if}
       <button class="action next" aria-label="Play {track.title} Next" title="Play Next" onclick={() => playNext(track)}><ListStart size={18} /></button>
       <button class="action" aria-label="Add {track.title} to Queue" title="Add to Queue" onclick={() => addToQueue(track)}><ListEnd size={18} /></button>
     </li>

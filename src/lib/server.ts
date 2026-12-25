@@ -22,6 +22,9 @@ export type Server = {
   setFavorite(id: string, favorite: boolean): Promise<void>
   createPlaylist(name: string, trackId: string): Promise<void>
   addToPlaylist(playlistId: string, trackId: string): Promise<void>
+  // Removes the song however many times the playlist holds it, as it's listed once.
+  removeFromPlaylist(playlistId: string, trackId: string): Promise<void>
+  deletePlaylist(id: string): Promise<void>
   album(id: string): Promise<{ album: Album; tracks: Track[] }>
   artists(): Promise<Artist[]>
   artist(id: string): Promise<{ artist: Artist; albums: Album[] }>
