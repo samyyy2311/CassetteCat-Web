@@ -1,0 +1,212 @@
+/* Colours, type and shapes follow CassetteCat Desktop's DESIGN.md. */
+:root {
+  --surface-deep: #0b0a09;
+  --surface-base: #0e0d0c;
+  --surface-sidebar: #131211;
+  --surface-dock: #151412;
+  --surface-card: #181715;
+  --surface-input: #1a1917;
+  --surface-card-hover: #22201d;
+  --surface-elevated: #282623;
+  --text-primary: #f5f0ec;
+  --text-secondary: #a8a49e;
+  --silver-dim: #918e88;
+  --accent: #c23b30;
+  --accent-hover: #d64337;
+  --accent-text: #d06d64;
+  --danger: #ff6b6b;
+  --display-font: 'Space Grotesk', sans-serif;
+  --body-font: 'IBM Plex Sans', sans-serif;
+  --mono-font: 'IBM Plex Mono', monospace;
+
+  color-scheme: dark;
+  background: var(--surface-base);
+  color: var(--text-primary);
+  font: 14px/1.4 var(--body-font);
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  margin: 0;
+  font-family: var(--display-font);
+  font-weight: 600;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+/* A labelled action: outlined, and in red when it's the main one. */
+.pill {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--surface-elevated);
+  border-radius: 999px;
+  background: var(--surface-card);
+  font-family: var(--display-font);
+  font-weight: 600;
+}
+
+.pill:hover:not(:disabled) {
+  border-color: var(--silver-dim);
+}
+
+.pill.primary {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+/* An icon on its own. */
+button.round {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--surface-elevated);
+  border-radius: 50%;
+  background: var(--surface-card);
+  color: var(--text-secondary);
+}
+
+.round:hover:not(:disabled) {
+  border-color: var(--silver-dim);
+  color: var(--text-primary);
+}
+
+.round.on {
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.eyebrow {
+  margin: 0;
+  color: var(--accent-text);
+  font: 600 12px var(--mono-font);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+input[type='range'] {
+  height: 20px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 / var(--progress) 100% no-repeat, var(--surface-elevated);
+}
+
+input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 / var(--progress) 100% no-repeat, var(--surface-elevated);
+}
+
+input[type='range']::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: 10px;
+  height: 16px;
+  margin-top: -6px;
+  border: 2px solid var(--accent);
+  border-radius: 5px;
+  background: var(--text-primary);
+  appearance: none;
+}
+
+input[type='range']::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 10px;
+  height: 16px;
+  border: 2px solid var(--accent);
+  border-radius: 5px;
+  background: var(--text-primary);
+}
+
+/* Read out, not shown. */
+.sr-only {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.status {
+  padding: 48px 24px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+a,
+button,
+label,
+input {
+  transition:
+    color 150ms,
+    background-color 150ms,
+    border-color 150ms,
+    opacity 150ms,
+    scale 100ms;
+}
+
+button:active:not(:disabled) {
+  scale: 0.97;
+}
+
+/* Each part of a page rises into place as it arrives, after loading too. */
+main > * {
+  animation: rise 220ms ease-out;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    transition-duration: 0s !important;
+  }
+}

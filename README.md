@@ -20,13 +20,23 @@
 
 ## Status
 
-CassetteCat Web is in early development and can't play music yet. It's planned to:
+CassetteCat Web is in early development. It can:
 
-- play your library from a Subsonic, OpenSubsonic or Jellyfin server, with a queue, lyrics and Instant Mix;
-- send what you play to your server and to ListenBrainz, and keep a Listening Record in your browser;
+- sign in to a Subsonic, OpenSubsonic or Jellyfin server, including with Jellyfin Quick Connect;
+- show recently added albums and shuffle your library from Home;
+- browse albums, artists, songs and playlists, and search as you type;
+- keep favorites on your server, and create playlists, add and remove songs, and delete a playlist;
+- play with a queue, shuffle, repeat, keyboard, media key and lock screen controls, and pick up where you left off;
+- show synced lyrics and start an Instant Mix;
+- send what you play to your server and to ListenBrainz, and keep a Listening Record in your browser, with a monthly Rewind, that you can export;
+- show lyrics or the queue beside your library on a wide screen;
+- be added to your phone's home screen.
+
+Still planned:
+
 - control CassetteCat Desktop from any phone, including an iPhone.
 
-Your server address, password and listening history stay in your browser. There's nothing to sign up for.
+Your server address, sign-in and place in the queue stay in your browser. There's nothing to sign up for. When your server has no lyrics for a song, its title, artist, album and length are sent to [LRCLIB](https://lrclib.net) to look them up.
 
 ---
 
